@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  FileProvider roots for TraceSpace. All app-private working files live under
+  filesDir/tracespace/ (references/, cache/thumb/, cache/calibration/).
+  The calibration sheet is written to files/tracespace/cache/calibration/sheet.png
+  and shared as image/png (SPEC §5.3).
+-->
+<paths>
+    <files-path
+        name="tracespace_files"
+        path="tracespace/" />
+    <cache-path
+        name="tracespace_cache"
+        path="tracespace/" />
+</paths>

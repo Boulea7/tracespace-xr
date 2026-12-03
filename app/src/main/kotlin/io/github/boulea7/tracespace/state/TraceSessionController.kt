@@ -1,0 +1,331 @@
+package io.github.boulea7.tracespace.state
+
+import android.net.Uri
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.setValue
+import io.github.boulea7.tracespace.core.AppLanguage
+import io.github.boulea7.tracespace.core.BundledLineArt
+import io.github.boulea7.tracespace.core.CalibrationError
+import io.github.boulea7.tracespace.core.FileRecoveryStatus
+import io.github.boulea7.tracespace.core.InkColor
+import io.github.boulea7.tracespace.core.SourceKind
+import io.github.boulea7.tracespace.core.TraceIntent
+import io.github.boulea7.tracespace.core.TraceSessionReducer
+import io.github.boulea7.tracespace.core.TraceSessionState
+import io.github.boulea7.tracespace.core.TraceSettings
+import io.github.boulea7.tracespace.core.TraceStatusKey
+import io.github.boulea7.tracespace.data.ImportOutcome
+import io.github.boulea7.tracespace.data.TraceAppContainer
+import io.github.boulea7.tracespace.i18n.TraceCopy
+import io.github.boulea7.tracespace.i18n.TraceI18n
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+/** W1 主窗口内的一级路由（校准页 / 设置是 W1 内路由，不是新窗口，SPEC §6）。 */
+enum class DeskRoute { LIBRARY, CALIBRATION, SETTINGS }
+
+/** Stage 打开结果到错误态的映射（SPEC §5.1.3 SDK 异常分类）。 */
+enum class StageError { NEED_PERMISSION, NO_TRACKING, UNAVAILABLE }
+
+/** 移除导入图的确认请求（破坏性操作间隔 ≥24 dp，确认框隔离）。 */
+data class RemoveConfirm(val itemId: String, val name: String)
+
+/**
+ * TraceSpace 唯一应用级状态控制器（SPEC §6 状态共享红线）。
+ *
+ * 进程级单例 [shared]：W1 图库台（[io.github.boulea7.tracespace.ui.TraceDeskRoot]）、
+ * W2 独立调整控制台（[io.github.boulea7.tracespace.ui.ConsoleWindowContent]）与
+ * [io.github.boulea7.tracespace.platform.LaunchActivity] 的返回 / 分享回调都读写
+ * 同一实例。会话状态以 [StateFlow] 暴露（Compose 用 `collectAsState` 重组），
+ * 所有业务变更经纯 Kotlin [TraceSessionReducer]；导航 / 一次性 UI 标志用
+ * Compose state。禁止任何 Composable 自建控制器。
+ *
+ * 持久化：设置与图库变更在 [TraceAppContainer] 的单线程 IO 上原子落盘；
+ * 启动时加载 settings/library 并合并内置 16 张目录。
+ */
+class TraceSessionController {
+
+    private val _state = MutableStateFlow(TraceSessionState.initial())
+    val state: StateFlow<TraceSessionState> = _state.asStateFlow()
+    val value: TraceSessionState get() = _state.value
+
+    val copy: TraceCopy get() = TraceI18n.copyFor(value.language)
+    val opaqueSurfaces: Boolean get() = value.settings.reduceTransparency
+    val largeFont: Boolean get() = value.settings.largeFont
+    val reduceMotion: Boolean get() = value.settings.reduceMotion
+
+    // ---- W1 导航与返回栈 ----
+    var route by mutableStateOf(DeskRoute.LIBRARY)
+        private set
+    private val backStack = mutableStateListOf<DeskRoute>()
+
+    // ---- 一次性 UI 状态 ----
+    var removeConfirm by mutableStateOf<RemoveConfirm?>(null)
+        private set
+    var importBusy by mutableStateOf(false)
+        private set
+    var importFailed by mutableStateOf(false)
+        private set
+    var pickerFailed by mutableStateOf(false)
+        private set
+    var stageError by mutableStateOf<StageError?>(null)
+        private set
+    var recoveryKey by mutableStateOf<String?>(null)
+        private set
+    var sheetBusy by mutableStateOf(false)
+        private set
+    var sheetFailed by mutableStateOf(false)
+        private set
+    /** 语言切换等轻提示的自增 token；UI 可据此显示短暂状态条。 */
+    var noticeToken by mutableStateOf(0)
+        private set
+
+    private var container: TraceAppContainer? = null
+
+    /** 由 [io.github.boulea7.tracespace.platform.SpatialApplication] 在启动时注入。 */
+    fun attach(container: TraceAppContainer) {
+        this.container = container
+        container.loadAllAsync { bundle -> applyHydration(bundle) }
+    }
+
+    private fun applyHydration(bundle: io.github.boulea7.tracespace.core.TraceBundle) {
+        val settings = bundle.settings.normalized()
+        // 内置 16 张以权威目录为准（按 id 合并），持久化的导入图追加在后。
+        val imported = bundle.references.filterNot { it.isBundled }
+        val refs = BundledLineArt.items + imported
+        val recoveryKeys = bundle.recovery.values
+        recoveryKey = when {
+            recoveryKeys.any {
+                it == FileRecoveryStatus.RESTORED_FROM_BACKUP ||
+                    it == FileRecoveryStatus.LOADED_FROM_BACKUP
+            } -> TraceStatusKey.DATA_RESTORED
+            recoveryKeys.any { it == FileRecoveryStatus.RESET_FROM_CORRUPT } ->
+                TraceStatusKey.DATA_RESET
+            else -> null
+        }
+        _state.value = TraceSessionState.initial().copy(
+            language = settings.language,
+            settings = settings,
+            references = refs,
+        )
+    }
+
+    // ------------------------------------------------------------------
+    // 唯一状态变更入口
+    // ------------------------------------------------------------------
+
+    fun dispatch(intent: TraceIntent) {
+        val previous = _state.value
+        val next = TraceSessionReducer.reduce(previous, intent)
+        if (next === previous) return
+        _state.value = next
+        persistAfter(intent, next)
+    }
+
+    private fun persistAfter(intent: TraceIntent, next: TraceSessionState) {
+        val app = container ?: return
+        when (intent) {
+            is TraceIntent.SetLanguage,
+            is TraceIntent.UpdateSettings -> app.saveSettingsAsync(next.settings)
+            is TraceIntent.AddReference -> app.saveLibraryAsync(next.references)
+            is TraceIntent.RemoveReference -> app.saveLibraryAsync(next.references)
+            else -> Unit
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // 语言 / 设置
+    // ------------------------------------------------------------------
+
+    fun toggleLanguage() {
+        val next = if (value.language == AppLanguage.ZH_CN) AppLanguage.EN_US else AppLanguage.ZH_CN
+        dispatch(TraceIntent.SetLanguage(next))
+        noticeToken += 1
+    }
+
+    fun setLanguage(language: AppLanguage) {
+        if (language != value.language) {
+            dispatch(TraceIntent.SetLanguage(language))
+            noticeToken += 1
+        }
+    }
+
+    fun updateSettings(transform: (TraceSettings) -> TraceSettings) {
+        dispatch(TraceIntent.UpdateSettings(transform(value.settings)))
+    }
+
+    // ------------------------------------------------------------------
+    // 图库选择 / 导入 / 移除
+    // ------------------------------------------------------------------
+
+    fun selectReference(id: String?) = dispatch(TraceIntent.SelectReference(id))
+
+    fun importPicked(uri: Uri, channel: SourceKind) {
+        val app = container ?: return
+        importBusy = true
+        importFailed = false
+        pickerFailed = false
+        app.importer.import(uri, channel) { outcome ->
+            importBusy = false
+            when (outcome) {
+                is ImportOutcome.Ok -> dispatch(TraceIntent.AddReference(outcome.item))
+                ImportOutcome.Failed -> importFailed = true
+            }
+        }
+    }
+
+    /** 系统分享 / 打开 Intent 入口（LaunchActivity onCreate / onNewIntent）。 */
+    fun importSharedUri(uri: Uri?) {
+        if (uri != null) importPicked(uri, SourceKind.SHARE)
+    }
+
+    fun onPickerLaunchFailed() {
+        pickerFailed = true
+    }
+
+    fun dismissImportError() {
+        importFailed = false
+        pickerFailed = false
+    }
+
+    fun requestRemoveReference(itemId: String) {
+        val item = value.references.firstOrNull { it.id == itemId } ?: return
+        if (item.isBundled) return
+        removeConfirm = RemoveConfirm(item.id, item.displayNameFor(value.language))
+    }
+
+    fun dismissRemoveConfirm() {
+        removeConfirm = null
+    }
+
+    fun confirmRemoveReference() {
+        val request = removeConfirm ?: return
+        val item = value.references.firstOrNull { it.id == request.itemId }
+        removeConfirm = null
+        dispatch(TraceIntent.RemoveReference(request.itemId))
+        if (item != null) container?.deleteReferenceFilesAsync(item)
+    }
+
+    // ------------------------------------------------------------------
+    // 窗口 / 导航
+    // ------------------------------------------------------------------
+
+    fun setConsoleOpen(open: Boolean) = dispatch(TraceIntent.SetConsoleOpen(open))
+
+    fun openRoute(target: DeskRoute) {
+        if (route == target) return
+        backStack.add(route)
+        route = target
+    }
+
+    /**
+     * Android 13+ OnBackInvokedCallback / 手柄 B / Esc 的统一入口。
+     * @return true 表示应用内已处理；false 表示根页，Activity 应 finish。
+     */
+    fun handleBack(): Boolean {
+        if (removeConfirm != null) {
+            removeConfirm = null
+            return true
+        }
+        if (backStack.isNotEmpty()) {
+            route = backStack.removeAt(backStack.lastIndex)
+            return true
+        }
+        if (route != DeskRoute.LIBRARY) {
+            route = DeskRoute.LIBRARY
+            return true
+        }
+        return false
+    }
+
+    // ------------------------------------------------------------------
+    // 调整参数（W2 与未来 Stage HUD 同源；锁定守卫在 reducer）
+    // ------------------------------------------------------------------
+
+    fun setOpacityPercent(percent: Int) =
+        dispatch(TraceIntent.SetOpacityPercent(percent))
+
+    fun setScale(scale: Float) = dispatch(TraceIntent.SetScale(scale))
+
+    fun setRotationDeg(degrees: Int) = dispatch(TraceIntent.SetRotationDeg(degrees))
+
+    fun rotateBy(deltaDegrees: Int) = dispatch(TraceIntent.RotateBy(deltaDegrees))
+
+    fun setInk(ink: InkColor) = dispatch(TraceIntent.SetInk(ink))
+
+    fun setLineArtEnabled(enabled: Boolean) =
+        dispatch(TraceIntent.SetLineArtEnabled(enabled))
+
+    fun setLineArtStrength(strength: Int) =
+        dispatch(TraceIntent.SetLineArtStrength(strength))
+
+    fun setLocked(locked: Boolean) = dispatch(TraceIntent.SetLocked(locked))
+
+    fun setVisible(visible: Boolean) = dispatch(TraceIntent.SetVisible(visible))
+
+    /** 重新标定二次确认成立（W2 按钮 3 秒确认态后调用）。 */
+    fun confirmRecalibrate() = dispatch(TraceIntent.RecalibrateConfirmed)
+
+    // ------------------------------------------------------------------
+    // Stage 入口结果 / 校准回调（Stage runtime 步骤接入）
+    // ------------------------------------------------------------------
+
+    fun reportStageError(error: StageError) {
+        stageError = error
+    }
+
+    fun dismissStageError() {
+        stageError = null
+    }
+
+    fun dismissRecovery() {
+        recoveryKey = null
+    }
+
+    fun onStageOpened() {
+        stageError = null
+        dispatch(TraceIntent.CalibrationStarted)
+    }
+
+    /** Stage runtime 上报标定失效（下一阶段接线；UI 状态卡已可渲染）。 */
+    fun reportCalibrationInvalid(reason: CalibrationError) =
+        dispatch(TraceIntent.CalibrationInvalid(reason))
+
+    // ------------------------------------------------------------------
+    // 校准页 PNG 渲染 + 分享
+    // ------------------------------------------------------------------
+
+    fun renderCalibrationSheet(onResult: (Boolean) -> Unit) {
+        val app = container ?: run { onResult(false); return }
+        sheetBusy = true
+        sheetFailed = false
+        app.renderCalibrationSheetAsync { file ->
+            sheetBusy = false
+            if (file != null) {
+                sheetFailed = false
+                onResult(true)
+            } else {
+                sheetFailed = true
+                onResult(false)
+            }
+        }
+    }
+
+    fun dismissSheetError() {
+        sheetFailed = false
+    }
+
+    companion object {
+        /** 进程级共享：W1 / W2 / Activity 回调共用同一实例。 */
+        val shared: TraceSessionController = TraceSessionController()
+
+        /** 固定第二窗口 id（SPEC §6：禁止每次点击 new 容器）。 */
+        const val CONSOLE_WINDOW_ID = "tracespace_console"
+
+        /** Stage id（Stage 集成步骤在 app 图中声明同名 Stage）。 */
+        const val STAGE_ID = "TracePaperStage"
+    }
+}

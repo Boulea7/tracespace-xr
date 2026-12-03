@@ -1,0 +1,475 @@
+package io.github.boulea7.tracespace.ui.console
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.pico.spatial.ui.platform.containers.LocalSpatialNavigator
+import io.github.boulea7.tracespace.core.AdjustmentLimits
+import io.github.boulea7.tracespace.core.AdjustmentsRules
+import io.github.boulea7.tracespace.core.CalibrationConstants
+import io.github.boulea7.tracespace.core.CalibrationStatus
+import io.github.boulea7.tracespace.core.TraceStatusKey
+import io.github.boulea7.tracespace.state.StageError
+import io.github.boulea7.tracespace.state.TraceSessionController
+import io.github.boulea7.tracespace.tokens.TraceTokens
+import io.github.boulea7.tracespace.tokens.traceGlassSurface
+import io.github.boulea7.tracespace.ui.TraceActions
+import io.github.boulea7.tracespace.ui.TraceFeedback
+import io.github.boulea7.tracespace.ui.components.InkSwatchRow
+import io.github.boulea7.tracespace.ui.components.TraceBadge
+import io.github.boulea7.tracespace.ui.components.TraceButton
+import io.github.boulea7.tracespace.ui.components.TraceErrorBanner
+import io.github.boulea7.tracespace.ui.components.TraceGlassCard
+import io.github.boulea7.tracespace.ui.components.TraceIconButton
+import io.github.boulea7.tracespace.ui.components.TraceMeta
+import io.github.boulea7.tracespace.ui.components.TraceSectionTitle
+import io.github.boulea7.tracespace.ui.components.TraceSliderRow
+import io.github.boulea7.tracespace.ui.components.TraceSwitchRow
+import io.github.boulea7.tracespace.ui.components.TraceTone
+import io.github.boulea7.tracespace.ui.components.TraceIcons
+import io.github.boulea7.tracespace.ui.components.traceRotationKeyAdjust
+import io.github.boulea7.tracespace.ui.rememberStageLauncher
+import io.github.boulea7.tracespace.ui.rememberTraceActions
+import io.github.boulea7.tracespace.ui.rememberTraceFeedback
+import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
+
+/**
+ * W2 独立第二窗口「调整控制台」（SPEC §6，固定 id
+ * [TraceSessionController.CONSOLE_WINDOW_ID]，620×720 Planar）。
+ *
+ * 与 W1 共享 [TraceSessionController.shared]：W1 切语言 / 选参考、
+ * 本窗拖滑块 / 换色 / 锁定都在同一 StateFlow 上即时重组；Stage HUD
+ * （后续步骤）复用同一控件语义。本宿主只负责取 navigator 关闭自身；
+ * 内容树 [ConsoleContent] 不依赖 navigator，便于复用与测试。
+ */
+@Composable
+fun ConsoleWindowContent(controller: TraceSessionController) {
+    val navigator = LocalSpatialNavigator.current
+    val feedback = rememberTraceFeedback(controller)
+    val actions = rememberTraceActions(controller, feedback)
+
+    // 系统标题栏关闭容器时组合被销毁：同步控制器 consoleOpen=false，
+    // 保证 W1 按钮状态与实际窗口数一致（反复开关幂等）。
+    DisposableEffect(Unit) {
+        onDispose { controller.setConsoleOpen(false) }
+    }
+
+    ConsoleContent(
+        controller = controller,
+        feedback = feedback,
+        actions = actions,
+        onClose = {
+            feedback.close()
+            runCatching {
+                navigator.closeWindowContainer(
+                    TraceSessionController.CONSOLE_WINDOW_ID,
+                    TraceSessionController.CONSOLE_WINDOW_ID,
+                )
+            }
+            controller.setConsoleOpen(false)
+        },
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun ConsoleContent(
+    controller: TraceSessionController,
+    feedback: TraceFeedback,
+    actions: TraceActions,
+    onClose: () -> Unit,
+) {
+    val state by controller.state.collectAsState()
+    val copy = controller.copy
+    val settings = state.settings
+    val adjustments = state.adjustments
+    val opaque = settings.reduceTransparency
+    val locked = adjustments.locked
+    val launchStage = rememberStageLauncher(controller, feedback, actions)
+
+    // 重新标定二次确认：3 秒内再点成立，超时自动恢复（SPEC §5.5）。
+    var recalArmed by remember { mutableStateOf(false) }
+    LaunchedEffect(recalArmed) {
+        if (recalArmed) {
+            delay(CalibrationConstants.RECALIBRATE_CONFIRM_MS.toLong())
+            recalArmed = false
+        }
+    }
+
+    fun performRecalibrate() {
+        feedback.commit()
+        if (recalArmed) {
+            recalArmed = false
+            controller.confirmRecalibrate()
+        } else {
+            recalArmed = true
+        }
+    }
+
+    val cornerIndex = when (state.calibrationStatus) {
+        CalibrationStatus.CALIBRATED, CalibrationStatus.RESTORED -> 3
+        else -> state.calibrationStep.cornerIndex
+    }
+    val cornerDone = when (state.calibrationStatus) {
+        CalibrationStatus.CALIBRATED, CalibrationStatus.RESTORED -> 3
+        else -> state.calibrationStep.cornerIndex
+    }
+    val statusTone = when (state.calibrationStatus) {
+        CalibrationStatus.CALIBRATED, CalibrationStatus.RESTORED -> TraceTone.OK
+        CalibrationStatus.CALIBRATING, CalibrationStatus.RECOVERING -> TraceTone.WARN
+        CalibrationStatus.INVALID -> TraceTone.DANGER
+        CalibrationStatus.NO_REFERENCE -> TraceTone.SECONDARY
+    }
+    val statusLabel = when (state.calibrationStatus) {
+        CalibrationStatus.NO_REFERENCE -> copy.statusNoReference
+        CalibrationStatus.CALIBRATING -> copy.statusCalibrating
+        CalibrationStatus.CALIBRATED -> copy.statusCalibrated
+        CalibrationStatus.RECOVERING -> copy.statusRecovering
+        CalibrationStatus.INVALID -> copy.statusInvalid
+        CalibrationStatus.RESTORED -> copy.statusRestored
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(12.dp)
+            .traceGlassSurface(
+                shape = RoundedCornerShape(TraceTokens.RadiusWindow),
+                fill = TraceTokens.GlassWindow,
+                opaque = opaque,
+            )
+            .padding(TraceTokens.WindowPadding)
+            .verticalScroll(rememberScrollState())
+            .onPreviewKeyEvent { event ->
+                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                when (event.key) {
+                    Key.H -> {
+                        controller.setVisible(!adjustments.visible); true
+                    }
+                    Key.L -> {
+                        controller.setLocked(!locked); true
+                    }
+                    Key.R -> {
+                        if (!locked) performRecalibrate(); true
+                    }
+                    Key.Escape -> {
+                        onClose(); true
+                    }
+                    else -> false
+                }
+            },
+        verticalArrangement = Arrangement.spacedBy(TraceTokens.Space16),
+    ) {
+        // ---- 标题栏 ----
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                TraceSectionTitle(text = copy.consoleTitle)
+                TraceMeta(text = copy.consoleSubtitle)
+            }
+            TraceIconButton(
+                icon = TraceIcons.Close,
+                contentDescription = copy.closeConsole,
+                onClick = onClose,
+                tone = TraceTone.SECONDARY,
+            )
+        }
+
+        // ---- Stage 错误条 ----
+        controller.stageError?.let { error ->
+            val message = when (error) {
+                StageError.NEED_PERMISSION -> copy.permissionDenied
+                StageError.NO_TRACKING -> copy.stageNoTracking
+                StageError.UNAVAILABLE -> copy.stageUnavailable
+            }
+            TraceErrorBanner(
+                message = message,
+                dismissDescription = copy.close,
+                onDismiss = controller::dismissStageError,
+                actionText = copy.retry,
+                onAction = {
+                    controller.dismissStageError()
+                    launchStage()
+                },
+            )
+        }
+
+        // ---- 标定状态卡 ----
+        TraceGlassCard(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(TraceTokens.RadiusPanel),
+            fill = TraceTokens.GlassCard,
+            opaque = opaque,
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(TraceTokens.CardPadding),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(TraceTokens.Space16),
+            ) {
+                CornerGuide(corner = cornerIndex, modifier = Modifier.size(86.dp, 62.dp))
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TraceBadge(text = statusLabel, tone = statusTone)
+                        TraceMeta(text = copy.cornerProgress(cornerDone))
+                    }
+                    TraceMeta(
+                        text = copy.status(state.statusKey, state.statusArg),
+                        color = TraceTokens.TextPrimary,
+                        fontWeight = TraceTokens.BodyWeight,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                }
+            }
+        }
+
+        TraceButton(
+            text = copy.enterStage,
+            onClick = launchStage,
+            tone = TraceTone.PRIMARY,
+            leadingIcon = TraceIcons.FrameCorners,
+            contentDescription = copy.enterStageDesc,
+            modifier = Modifier.fillMaxWidth().height(64.dp),
+        )
+
+        // ---- 图层调整 ----
+        TraceGlassCard(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(TraceTokens.RadiusPanel),
+            fill = TraceTokens.GlassCard,
+            opaque = opaque,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(TraceTokens.CardPadding),
+                verticalArrangement = Arrangement.spacedBy(TraceTokens.Space16),
+            ) {
+                TraceSectionTitle(text = copy.sectionAdjustments)
+
+                if (locked) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(TraceTokens.Space8),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .traceGlassSurface(
+                                shape = RoundedCornerShape(TraceTokens.RadiusRow),
+                                fill = TraceTokens.WarningSoft,
+                                opaque = true,
+                                elevation = 0.dp,
+                            )
+                            .padding(TraceTokens.Space12),
+                    ) {
+                        com.pico.spatial.ui.design.Icon(
+                            imageVector = TraceIcons.Lock,
+                            contentDescription = null,
+                            tint = TraceTokens.WarnInk,
+                            modifier = Modifier.size(22.dp),
+                        )
+                        TraceMeta(
+                            text = copy.status(TraceStatusKey.LOCKED_HINT, null),
+                            color = TraceTokens.WarnInk,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
+
+                val opacityPercent = AdjustmentsRules.opacityPercent(adjustments.opacity)
+                TraceSliderRow(
+                    label = copy.opacityLabel,
+                    valueText = "$opacityPercent%",
+                    value = opacityPercent.toFloat(),
+                    valueRange = 0f..100f,
+                    onValueChange = { p -> controller.setOpacityPercent(p.roundToInt()) },
+                    onDecrease = { controller.setOpacityPercent((opacityPercent - 1).coerceAtLeast(0)) },
+                    onIncrease = { controller.setOpacityPercent((opacityPercent + 1).coerceAtMost(100)) },
+                    decreaseDescription = copy.decreaseDesc,
+                    increaseDescription = copy.increaseDesc,
+                    enabled = !locked,
+                )
+
+                val scalePercent = (adjustments.scale * 100).roundToInt()
+                TraceSliderRow(
+                    label = copy.scaleLabel,
+                    valueText = "$scalePercent%",
+                    value = scalePercent.toFloat(),
+                    valueRange = AdjustmentLimits.SCALE_MIN * 100..AdjustmentLimits.SCALE_MAX * 100,
+                    onValueChange = { p -> controller.setScale(p / 100f) },
+                    onDecrease = { controller.setScale(((scalePercent - 1) / 100f).coerceAtLeast(AdjustmentLimits.SCALE_MIN)) },
+                    onIncrease = { controller.setScale(((scalePercent + 1) / 100f).coerceAtMost(AdjustmentLimits.SCALE_MAX)) },
+                    decreaseDescription = copy.decreaseDesc,
+                    increaseDescription = copy.increaseDesc,
+                    enabled = !locked,
+                )
+
+                TraceSliderRow(
+                    label = copy.rotationLabel,
+                    valueText = "${adjustments.rotationDeg}°",
+                    value = adjustments.rotationDeg.toFloat(),
+                    valueRange = AdjustmentLimits.ROTATION_MIN_DEG.toFloat()..AdjustmentLimits.ROTATION_MAX_DEG.toFloat(),
+                    onValueChange = { deg -> controller.setRotationDeg(deg.roundToInt()) },
+                    onDecrease = { controller.rotateBy(-AdjustmentLimits.ROTATION_STEP_DEG) },
+                    onIncrease = { controller.rotateBy(AdjustmentLimits.ROTATION_STEP_DEG) },
+                    decreaseDescription = copy.decreaseDesc,
+                    increaseDescription = copy.increaseDesc,
+                    enabled = !locked,
+                    keyboardModifier = Modifier.traceRotationKeyAdjust { delta -> controller.rotateBy(delta) },
+                )
+
+                // 线稿色板
+                Column(verticalArrangement = Arrangement.spacedBy(TraceTokens.Space8)) {
+                    TraceMeta(text = copy.inkLabel, color = TraceTokens.TextPrimary, fontWeight = FontWeight.SemiBold)
+                    InkSwatchRow(
+                        selected = adjustments.ink,
+                        language = state.language,
+                        label = copy.inkLabel,
+                        enabled = !locked,
+                        onSelect = { ink ->
+                            feedback.select()
+                            controller.setInk(ink)
+                        },
+                    )
+                }
+
+                TraceSwitchRow(
+                    label = copy.lineArtToggle,
+                    description = copy.lineArtHint,
+                    checked = adjustments.lineArtEnabled,
+                    enabled = !locked,
+                    onCheckedChange = { v ->
+                        feedback.select()
+                        controller.setLineArtEnabled(v)
+                    },
+                )
+                if (adjustments.lineArtEnabled) {
+                    TraceSliderRow(
+                        label = copy.lineArtStrength,
+                        valueText = "${adjustments.lineArtStrength}${copy.strengthPercent}",
+                        value = adjustments.lineArtStrength.toFloat(),
+                        valueRange = AdjustmentLimits.STRENGTH_MIN.toFloat()..AdjustmentLimits.STRENGTH_MAX.toFloat(),
+                        onValueChange = { v -> controller.setLineArtStrength(v.roundToInt()) },
+                        onDecrease = { controller.setLineArtStrength((adjustments.lineArtStrength - 5).coerceAtLeast(AdjustmentLimits.STRENGTH_MIN)) },
+                        onIncrease = { controller.setLineArtStrength((adjustments.lineArtStrength + 5).coerceAtMost(AdjustmentLimits.STRENGTH_MAX)) },
+                        decreaseDescription = copy.decreaseDesc,
+                        increaseDescription = copy.increaseDesc,
+                        enabled = !locked,
+                    )
+                }
+
+                // ---- 操作按钮组 ----
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(TraceTokens.Space12),
+                    verticalArrangement = Arrangement.spacedBy(TraceTokens.Space12),
+                ) {
+                    TraceButton(
+                        text = if (adjustments.visible) copy.visibilityHide else copy.visibilityShow,
+                        onClick = {
+                            feedback.commit()
+                            controller.setVisible(!adjustments.visible)
+                        },
+                        tone = TraceTone.FROST,
+                        leadingIcon = if (adjustments.visible) TraceIcons.EyeOff else TraceIcons.Eye,
+                        contentDescription = copy.visibilityDesc,
+                        modifier = Modifier.height(60.dp),
+                    )
+                    TraceButton(
+                        text = if (locked) copy.unlock else copy.lock,
+                        onClick = {
+                            feedback.lockToggle()
+                            controller.setLocked(!locked)
+                        },
+                        tone = TraceTone.SECONDARY,
+                        leadingIcon = if (locked) TraceIcons.LockOpen else TraceIcons.Lock,
+                        contentDescription = copy.lockDesc,
+                        modifier = Modifier.height(60.dp),
+                    )
+                    TraceButton(
+                        text = if (recalArmed) copy.recalibrateArmed else copy.recalibrate,
+                        onClick = { if (!locked) performRecalibrate() },
+                        tone = if (recalArmed) TraceTone.DANGER else TraceTone.SECONDARY,
+                        leadingIcon = TraceIcons.Refresh,
+                        enabled = !locked,
+                        contentDescription = copy.recalibrateDesc,
+                        modifier = Modifier.height(60.dp),
+                    )
+                }
+
+                TraceMeta(text = copy.keyboardHint, color = TraceTokens.TextMuted)
+            }
+        }
+    }
+}
+
+/** 三点角点进度图（与 tracing-table CornerGuide 同构，色板换 TraceTokens）。 */
+@Composable
+private fun CornerGuide(corner: Int, modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val inset = 9.dp.toPx()
+        val topLeft = Offset(inset, inset)
+        val topRight = Offset(size.width - inset, inset)
+        val bottomLeft = Offset(inset, size.height - inset)
+        drawRoundRect(
+            color = TraceTokens.JadeMist,
+            topLeft = topLeft,
+            size = Size(topRight.x - topLeft.x, bottomLeft.y - topLeft.y),
+            cornerRadius = CornerRadius(4.dp.toPx()),
+        )
+        listOf(topLeft, topRight, bottomLeft).forEachIndexed { index, point ->
+            when {
+                index < corner -> {
+                    drawCircle(TraceTokens.Jade, radius = 3.dp.toPx(), center = point)
+                }
+                index == corner -> {
+                    drawCircle(Color.White, radius = 9.dp.toPx(), center = point)
+                    drawCircle(TraceTokens.Jade, radius = 6.dp.toPx(), center = point)
+                }
+                else -> {
+                    drawCircle(TraceTokens.HairlineStrong, radius = 3.dp.toPx(), center = point)
+                }
+            }
+        }
+    }
+}

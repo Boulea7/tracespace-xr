@@ -6,8 +6,12 @@
         android:required="false"
         android:version="1" />
 
-    <!-- Note: When enabling SensePack / TrackingPack inside a Full Space Stage, declare and request
-         com.picovr.permission.SPATIAL_DATA, HAND_TRACKING, EYE_TRACKING, or ETFR at runtime. -->
+    <!-- TraceSpace only requests the PICO spatial-data permission for plane /
+         head pose used by the three-point calibration. No camera, microphone,
+         storage-wide, location or INTERNET permission is declared: the color
+         passthrough is composited by the system VST and the app never reads
+         camera frames (SPEC §5.1 / §9). -->
+    <uses-permission android:name="com.picovr.permission.SPATIAL_DATA" />
 
     <application
         android:name=".platform.SpatialApplication"
@@ -43,6 +47,20 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- External share / open channels (SPEC §5.2): GazeDrop, gallery
+                 or file apps can send or view an image with TraceSpace. The
+                 Activity copies the content into the private library. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+
             <meta-data
                 android:name="pico.spatial.windowcontainer.id"
                 android:value="MainPlanarWindow" />
@@ -63,5 +81,17 @@
                 android:name="pico.spatial.windowcontainer.materialbackground"
                 android:value="1" />
         </activity>
+
+        <!-- Shares the generated A4 calibration sheet PNG (and any future
+             exported file) with other apps via a content:// URI. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="io.github.boulea7.tracespace.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/tracespace_file_paths" />
+        </provider>
     </application>
 </manifest>

@@ -664,7 +664,9 @@ app:
         self.assertTrue(d["app"]["description"].startswith("【PICO Space Program 参赛作品】"))
         self.assertNotIn("TODO_REPLACE", d["build"]["ai_model"])
         self.assertEqual(d["build"]["ai_tool"], "Claude Code")
-        self.assertEqual(d["build"]["ai_model"], "Claude Opus 5.5")
+        # 如实标注工作流模型构成（Haiku 大扇出 + Opus 关键步骤）；提交署名另用
+        # 工作流约定的 Claude Opus 5.5 Co-Authored-By 尾行。
+        self.assertEqual(d["build"]["ai_model"], "Claude（Haiku 与 Opus 混合）")
         container_ids = [c["id"] for c in d["spatial"]["containers"]]
         self.assertEqual(container_ids[0], "MainPlanarWindow")
         self.assertIn("tracespace_console", container_ids)

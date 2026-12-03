@@ -7,6 +7,24 @@
 - 离线、无账号、不申请 `INTERNET`；相机 / 透视只用 PICO 公开 API（透视由系统 VST 合成）
 - 默认简体中文，可即时切换 English；白色液态玻璃界面；可点区域 ≥ 60 dp
 
+## 截图与物料 / Screenshots
+
+宽幅海报（2560×1440，Vibe Lab 必填横图）：
+
+![TraceSpace 临摹台宽幅海报：PICO Space Program 参赛作品，W1 图库与 W2 调整控制台双窗](store/poster-2560x1440.jpg)
+
+| 1024×1024 赛事方海报 | 2560×1440 功能详情图 |
+| --- | --- |
+| ![临摹台 TraceSpace 1024 方海报与应用图标](store/square-poster-1024.jpg) | ![选图、校准格、三点标定到描图的流程详情图](store/detail-1.jpg) |
+
+> 以上为 `tools/make_poster.py` 用 Pillow 渲染的品牌 mock（W1 图库 + W2 控制台
+> 双窗）与当前应用图标；图标源 `store/source/icon-source-1024.png` 由
+> `tools/draw_icon_source.py` 手绘（白色玻璃描图纸 + Jade 圆内三角 + 三点标定
+> 圆点），经 `tools/make_icon.py` 生成 R1001 三层图标与 `store/icon-1024.jpg`。
+> 参赛冻结前将把 `store/detail-1.jpg` 等替换 / 补充为 PICO Space Pro 真机
+> 2560×1440 截图（MR 描图 hook、选图、A4 校准页、三点标定、双窗），清单见
+> [`store/README.md`](store/README.md)。
+
 ## 当前进度
 
 - [x] 仓库脚手架（VibeLab Starter 壳、Manifest、R1001 三层图标、CI、Vibe Lab 清单与工具）
@@ -16,6 +34,7 @@
 - [x] **W2 独立第二窗口** `tracespace_console`（620×720 Planar，固定 id 幂等开关）：标定状态卡 + 全部调整控件（透明度 / 大小 / 旋转步进与键盘 ±1°/±5°、五色板、线稿增强、隐藏、锁定、重标二次确认），与 W1 共享进程级 `TraceSessionController`（StateFlow + reducer）实时同步
 - [x] 白色液态玻璃主题令牌 `tokens/TraceTokens.kt`（落地 Glass v1 颜色 / 圆角 / 间距 / 字阶 / 反光边 + SPEC 冻结 Jade 纸色板）；提交时刻触觉 / 音效（设置可关，hover 零反馈）；Android 13+ `OnBackInvokedCallback` 路由（W2 关闭 → Stage 退出 → 页面返回 → 退出）；`ASSET_CREDITS.md` 登记代码合成 CC0 提示音
 - [x] **评审修复轮（2026-12-04）**：W1 布局预算重排（玻璃铺满容器、单一内边距、卡片缩略图统一 120 dp、Adaptive 220 dp 网格、底部单一 60 dp 主 CTA Dock、删除钮 48 dp 命中）；可点区域 ≥ 60 dp；选图取消与启动失败区分（`PickerResult(uri, cancelled)`）；导入解码校验（长边 ≤ 2048 采样、缩略图失败回滚半成品）；覆盖判定遍历索引网格全部三角形（Möller–Trumbore 最近命中 + 1 mm 容差）；导航历史对齐 starter（根 Tab 清栈，仅隐私页为下钻）；语言切换改为一次性 toast（不再污染持久状态文案）；新增中英双语 `docs/PRIVACY.md` 与应用内隐私页（设置 → 关于 → 隐私政策）；根 `LICENSE` 更正为 Apache-2.0 全文，MIT 参考内核快照入 `third_party/tracing-kernel/` 并建 `THIRD_PARTY_NOTICES.md`；品牌银杏图标 / 海报重生成并通过 R1001 `--check`
+- [x] **上架物料定稿轮（2026-12-04）**：新增 `tools/draw_icon_source.py`，用 Pillow 4× 超采样手绘 1024 透明源 `store/source/icon-source-1024.png`（白色液态玻璃描图纸 + Jade `#1B6458` 圆内三角几何 + 三点标定圆点，无文字 / emoji）；`tools/make_icon.py --accent '#1B6458'` 重生成 R1001 三层图标 / SDF 掩码 / 启动器 PNG / `store/icon-1024.jpg`（`--check` 输出 `check: OK`，FAIL=0 WARN=0，最小卡边距 15.1% PASS，R1001 内切圆 alpha=255 红线通过）；`tools/make_poster.py` 重生成 2560×1440 宽海报、`store/detail-1.jpg` 与 1024 方海报（标题「临摹台」）；新增根 [`PRIVACY.md`](PRIVACY.md) 双语隐私政策与本 README 截图位；`vibelab.yaml` 标签沿用官方枚举 `vibelab_server_vibe_app_tag_education`、描述首行保留赛事前缀、`ai_tool: Claude Code`、`ai_model` 如实写「Claude（Haiku 与 Opus 混合）」、`repo_url` 为 `https://github.com/Boulea7/tracespace-xr`；官方 `vibelab_check.py` 汇总 **PASS 21 · WARN 0 · FAIL 0**
 - [x] **`TracePaperStage` Stage 声明与 HUD 外壳**：`TraceApp` 注册 `Stage(id="TracePaperStage", immersion=Immersion(0,0,100))`，`PaperStageScreen` 含状态徽标 / 角点进度 / 状态文案、120 dp 四角 Jade 准星、底部 556 dp 玻璃 HUD（打开控制台 / 退出舞台，均 60 dp）与返回路由；Stage 可由 W2「进入 MR 舞台」打开
 - [ ] vendored 标定内核（MIT 快照已入库 `third_party/tracing-kernel/`，`THIRD_PARTY_NOTICES.md` 已登记 commit `564f960`）与 `TracePaperStage` 真实 PlaneTracking / HMD / CalibrationMachine 运行时、米制投影叠加、100 mm 精度与 30 分钟 soak 的真机联调（Day6–10 设备里程碑；当前环境用户正在使用头显，禁止 adb 写操作）
 - [ ] 16 张原创线稿 SVG / VectorDrawable / catalog 母版三处齐备、真机验收截图替换品牌 mock 海报与 30 分钟 soak
@@ -71,4 +90,4 @@ TraceSpace 完全离线、无账号、不申请 `INTERNET` 权限，不收集任
 
 ## 许可与来源
 
-产品代码与 16 张原创线稿为 Apache-2.0（见根 [`LICENSE`](LICENSE)，含完整 Apache 2.0 文本与第三方 MIT 说明）。素材 / 音频 / 图标 / 设计令牌来源与许可见 [`ASSET_CREDITS.md`](ASSET_CREDITS.md)（提示音为 `tools/gen_commit_cue.py` 代码合成并以 CC0 贡献；界面图标为自绘 Compose 矢量；启动器 / 海报由 `tools/make_icon.py`、`tools/make_poster.py` 从原创银杏母题生成；主题令牌落地自项目自有 White Liquid Glass v1）。标定数学 / 严格失效语义对齐 MIT 参考内核 `pico-space-pro-kit/examples/tracing-table` 与 `spatial-measure`（上游快照 commit `564f960658dfb8496219bfaf56e196412d5e2b40`，Copyright (c) 2026 Boulea7）；MIT 许可文本与原样快照已入库 `third_party/tracing-kernel/`（不参与 Gradle 编译），完整文件清单与移植计划见 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)。
+产品代码与 16 张原创线稿为 Apache-2.0（见根 [`LICENSE`](LICENSE)，含完整 Apache 2.0 文本与第三方 MIT 说明）。素材 / 音频 / 图标 / 设计令牌来源与许可见 [`ASSET_CREDITS.md`](ASSET_CREDITS.md)（提示音为 `tools/gen_commit_cue.py` 代码合成并以 CC0 贡献；界面图标为自绘 Compose 矢量；启动器与商店图标由 `tools/make_icon.py` 从 `tools/draw_icon_source.py` 用 Pillow 绘制的原创白色玻璃几何源 `store/source/icon-source-1024.png`（描图纸 + 圆内三角 + 三点标定）生成，海报与方海报由 `tools/make_poster.py` 渲染（标题「临摹台」），`store/source/tracespace-ginkgo-1024.png` 银杏母题保留为备选品牌源与内置线稿「银杏纹样」；主题令牌落地自项目自有 White Liquid Glass v1）。标定数学 / 严格失效语义对齐 MIT 参考内核 `pico-space-pro-kit/examples/tracing-table` 与 `spatial-measure`（上游快照 commit `564f960658dfb8496219bfaf56e196412d5e2b40`，Copyright (c) 2026 Boulea7）；MIT 许可文本与原样快照已入库 `third_party/tracing-kernel/`（不参与 Gradle 编译），完整文件清单与移植计划见 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)。

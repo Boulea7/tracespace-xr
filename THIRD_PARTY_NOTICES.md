@@ -66,10 +66,12 @@ Stage 运行时接线（Day6 里程碑）将按 SPEC §9 的分层把内核最�
 - 启动器 R1001 三层图标、SDF 掩码、`store/icon-1024.jpg` 与
   `store/poster-2560x1440.jpg`、`store/detail-1.jpg`、
   `store/square-poster-1024.jpg` 由本仓 `tools/make_icon.py` /
-  `tools/make_poster.py` 从 TraceSpace 品牌母题（宣纸暖白 `#F7F4EC`、
-  Jade `#1B6458`、银杏 / 描图角标）离线生成，生成产物随产品代码
-  Apache-2.0 发布；脚本工具链源自 VibeLab Starter（同作者，Apache-2.0
-  脚手架）并已按 TraceSpace 品牌本地化。
+  `tools/make_poster.py` 离线生成；图标源 `store/source/icon-source-1024.png`
+  由 `tools/draw_icon_source.py` 用 Pillow 手绘（白色玻璃描图纸 + Jade
+  `#1B6458` 圆内三角 + 三点标定圆点），海报 mock 沿用 TraceSpace 色板
+  （宣纸暖白 `#F7F4EC`、Jade `#1B6458`）与银杏 / 描图角标母题；全部生成
+  产物随产品代码 Apache-2.0 发布。脚本工具链源自 VibeLab Starter（同作者，
+  Apache-2.0 脚手架）并已按 TraceSpace 品牌本地化。
 - 白色液态玻璃主题令牌落地自项目自有 White Liquid Glass v1 设计系统
   （`pico-design-lab/glass/v1/compose/GlassTokens.kt`，同一作者），色板按
   SPEC §4 冻结值重落。

@@ -63,10 +63,11 @@ build:
   #   git rev-parse HEAD
   # 参赛冻结提交确定后在此锁定，或在提交表单时粘贴。
   tech_stack: android_spatial      # android_spatial | unity | ue | godot（自定义 <=20 字符）
-  # 真实生产工具链：Claude Code（Spatial Compose / Gradle / 测试均在本机 Claude Code 工作流完成）。
+  # 真实生产工具链：Claude Code（Spatial Compose / Gradle / 测试 / 物料脚本均在本机 Claude Code 工作流完成）。
   ai_tool: "Claude Code"
-  # 本作品主要生产模型（与本仓提交署名一致）。
-  ai_model: "Claude Opus 5.5"
+  # 模型如实标注：工作流以 Haiku 承担大扇出与机械步骤、Opus 负责关键设计与审查
+  # （本仓提交署名按工作流约定统一使用 Claude Opus 5.5 尾行）。
+  ai_model: "Claude（Haiku 与 Opus 混合）"
   # 只勾选当前已实现并通过构建 / JVM 测试、且有降级路径的能力。
   # MR Stage 跟踪运行时尚未真机验证，冻结前不勾选 mixed_reality；
   #  gaze+pinch 由 PICO Spatial 设计组件与手柄/射线交互承载，当前声明 controller_support。

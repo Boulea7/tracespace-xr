@@ -4,7 +4,9 @@
 CC0-1.0 或宽松许可（MIT / ISC / Apache-2.0）。**不包含**任何对标应用的云库
 图片、角色线稿、商标或第三方音频。许可证据与来源 commit 在本文件逐件登记。
 
-最后更新：2026-12-04（评审修复轮：TraceSpace 品牌图标 / 海报重生成、Apache-2.0 LICENSE 与 MIT 内核台账）。
+最后更新：2026-12-04（上架物料轮：新增 Pillow 几何图标源生成器
+`tools/draw_icon_source.py` 与根 `PRIVACY.md`，图标 / 海报按规定管线重生成；
+此前评审修复轮完成品牌图标 / 海报重生成、Apache-2.0 LICENSE 与 MIT 内核台账）。
 
 ## 1. 音频
 
@@ -33,16 +35,24 @@ CC0-1.0 或宽松许可（MIT / ISC / Apache-2.0）。**不包含**任何对标�
   不使用 emoji 作为图标；不复制任何第三方图标包。
 - 启动器三层 1024 图标（`app/src/main/res/drawable/icon_3d_layer_*.png`、
   `icon_3d_sdf_*.png`、`mipmap-xxxhdpi/ic_spatial_launcher.png`）与
-  `store/icon-1024.jpg` 由仓库 `tools/make_icon.py`（VibeLab Starter 工具链，
-  项目自有并按 TraceSpace 品牌参数运行）从原创品牌母题
-  `store/source/tracespace-ginkgo-1024.png`（宣纸暖白 `#F7F4EC` 银杏叶 +
-  Jade `#1B6458` 叶脉，项目原创，Apache-2.0）以 `--accent '#1B6458'`
-  生成；`tools/make_icon.py --check` 结果 `check: OK`、FAIL=0 WARN=0，
-  标记最小边距 15.1% PASS，R1001 内切圆 alpha=255 红线通过。旧模板四瓣星光
-  源 `store/source/icon-source-1024.png` 仅留档，不再使用。
+  `store/icon-1024.jpg` 由仓库 `tools/make_icon.py`（VibeLab Starter 工具链）
+  以 `--accent '#1B6458'` 从当前 canonical 源
+  `store/source/icon-source-1024.png` 生成。该源由仓库
+  `tools/draw_icon_source.py` 用 Python Pillow 以 4× 超采样手绘：白色液态
+  玻璃圆角描图纸 + Jade `#1B6458` 圆内三角几何（线稿 / 投影目标）+ 三个
+  Jade 三点标定圆点（白色清除环），无文字、无 emoji、无第三方素材，项目
+  原创并以 Apache-2.0 发布；可用
+  `/Users/ln/Developer/Personal/vibelab-starter/.venv/bin/python -I tools/draw_icon_source.py`
+  重新生成（仅需 Pillow）。`tools/make_icon.py --check` 结果 `check: OK`、
+  FAIL=0 WARN=0，标记最小边距 15.1% PASS，R1001 内切圆 alpha=255 红线通过。
+- 备选品牌母题 `store/source/tracespace-ginkgo-1024.png`（宣纸暖白
+  `#F7F4EC` 银杏叶 + Jade `#1B6458` 放射叶脉，项目原创，Apache-2.0）保留
+  在仓库中，对应内置 16 张线稿之一「银杏纹样」，也可作为
+  `tools/make_icon.py --source` 的替代输入；它不再是当前商店图标源。
 - `store/poster-2560x1440.jpg`、`store/detail-1.jpg`、
   `store/square-poster-1024.jpg` 由 `tools/make_poster.py` 以 TraceSpace
-  色板与原创 W1 图库 + W2 控制台 mock 重生成（无 Hello Space / 模板仓链接）；
+  色板、捆绑 OFL 字体与原创 W1 图库 + W2 控制台 mock 重生成（无 Hello Space /
+  模板仓链接），方海报嵌入当前几何图标并以「临摹台 / TraceSpace」为标题；
   当前为品牌生成图，提交冻结前将替换 / 补充为真机 2560×1440 截图。
 - 图库 16 张线稿在当前界面步骤由 `ui/art/BundledLineArt.kt` 的 Compose Canvas
   程序化原创绘制（植物 / 动物 / 风景 / 器物 / 纹样 / 趣味共 16 个母题），

@@ -143,15 +143,18 @@ data class StageCalibrationContext(
  * 与已完成 frame 的严格失效路径。
  */
 sealed interface StageTrackingEvent {
+    /** 事件所属平面锚点 id（各子类均携带；runtime 据此做上游同构的 anchor 过滤）。 */
+    val anchorId: String
+
     /** 锚点被系统 REMOVED（→ `CalibrationError.ANCHOR_REMOVED`）。 */
-    data class AnchorRemoved(val anchorId: String) : StageTrackingEvent
+    data class AnchorRemoved(override val anchorId: String) : StageTrackingEvent
 
     /** 锚点 basis 相对基线任一轴位移 > 1 mm（→ `CalibrationError.ANCHOR_MOVED`）。 */
-    data class AnchorMoved(val anchorId: String) : StageTrackingEvent
+    data class AnchorMoved(override val anchorId: String) : StageTrackingEvent
 
     /** 已取角点不再被更新后的索引三角形覆盖（→ `CalibrationError.POINTS_NOT_COVERED`）。 */
-    data class MarksNotCovered(val anchorId: String) : StageTrackingEvent
+    data class MarksNotCovered(override val anchorId: String) : StageTrackingEvent
 
     /** 待取命中点被新边界排除（仅清准星，不丢已取 marks；上游 `trackedHit = null`）。 */
-    data class PendingAimLost(val anchorId: String) : StageTrackingEvent
+    data class PendingAimLost(override val anchorId: String) : StageTrackingEvent
 }

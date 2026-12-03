@@ -72,6 +72,12 @@ class StageTrackingRunner(
     var snapshot: StageTrackingSnapshot = StageTrackingSnapshot(StageTrackingPhase.STARTING)
         private set
 
+    /**
+     * 按 anchor id 取当前房间表面（basis 基线 + 展开三角形），供 Stage
+     * runtime 的 profile 恢复裁决使用；锚点尚未经订阅 / 快照进入房间时 null。
+     */
+    fun surfaceFor(anchorId: String): StageSurface? = room.surface(anchorId)
+
     private var sessionJob: Job? = null
     private var snapshotJob: Job? = null
     private var planeSubscription: StageSubscription? = null

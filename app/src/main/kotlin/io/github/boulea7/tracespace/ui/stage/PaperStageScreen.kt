@@ -87,6 +87,20 @@ fun PaperStageContent(controller: TraceSessionController) {
     val reference = state.current
     val paperBitmap = rememberStageReferenceBitmap(reference)
 
+    // 线稿增强遮罩：IO 像素管线 + referenceId/强度桶 LRU 缓存；W2 控制台
+    // 的开关 / 强度 / 五色经共享 state 即时作用到 Stage 纸面实体。
+    val enhanceCache = remember { StageLineArtCache() }
+    val enhancedBitmap = rememberStageEnhancedMask(
+        source = paperBitmap,
+        referenceId = reference?.id,
+        enabled = state.adjustments.lineArtEnabled,
+        strength = state.adjustments.lineArtStrength,
+        cache = enhanceCache,
+    )
+    DisposableEffect(enhanceCache) {
+        onDispose { enhanceCache.clear() }
+    }
+
     // Stage 组合销毁（系统返回 / 退出按钮 / 系统关闭）时释放运行时并 ExitStage。
     DisposableEffect(runtime) {
         runtime.onMarkAccepted = { feedback.commit() }
@@ -125,6 +139,7 @@ fun PaperStageContent(controller: TraceSessionController) {
                 adjustments = state.adjustments,
                 bitmap = paperBitmap,
                 bundledId = reference?.takeIf { it.isBundled }?.id,
+                enhancedBitmap = enhancedBitmap,
             ),
             aim = ui.aim,
             reticleGuidesEnabled = state.settings.reticleEnabled,

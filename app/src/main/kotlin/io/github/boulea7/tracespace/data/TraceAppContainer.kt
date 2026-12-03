@@ -67,6 +67,18 @@ class TraceAppContainer(val appContext: Context) {
         }
     }
 
+    /**
+     * 原子写 `profiles.json`（tmp → fsync → .bak → rename 由 [TraceStore]
+     * 保证）。Controller 维护按 referenceId upsert / 失效 / 删除后的完整列表，
+     * 本方法只负责把整表串行落盘；失败静默——内存中的恢复闭环仍可用，
+     * 下次保存会重试（docs/RUNTIME_WIRING.md §4）。
+     */
+    fun saveProfilesAsync(profiles: List<io.github.boulea7.tracespace.core.CalibrationProfile>) {
+        ioExecutor.execute {
+            runCatching { store.saveProfiles(profiles) }
+        }
+    }
+
     /** 移除导入图时删除私有副本与缩略图（不触碰用户原文件）。 */
     fun deleteReferenceFilesAsync(item: io.github.boulea7.tracespace.core.ReferenceItem) {
         if (item.isBundled) return

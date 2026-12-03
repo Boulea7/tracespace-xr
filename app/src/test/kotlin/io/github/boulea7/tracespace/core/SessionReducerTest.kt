@@ -185,12 +185,41 @@ class SessionReducerTest {
         restored = reducer.reduce(restored, TraceIntent.CalibrationRecovering)
         assertEquals(CalibrationStatus.RECOVERING, restored.calibrationStatus)
 
-        // 跨会话恢复。
+        // 跨会话恢复（无 adjustments 载荷：当前调整保留）。
         var state = TraceSessionState.initial()
-        state = reducer.reduce(state, TraceIntent.CalibrationRestored)
+        state = reducer.reduce(state, TraceIntent.CalibrationRestored())
         assertEquals(CalibrationStatus.RESTORED, state.calibrationStatus)
         assertEquals(CalibrationStep.DONE, state.calibrationStep)
         assertTrue(state.overlayStatusAllowsRender)
+        assertEquals(Adjustments(), state.adjustments)
+
+        // 跨会话恢复携带 profile 保存的全部调整时一并套用（经 clamp 规范化）。
+        val savedAdjustments = Adjustments(
+            opacity = 0.42f,
+            scale = 1.35f,
+            rotationDeg = -12,
+            ink = InkColor.VERMILION,
+            lineArtEnabled = true,
+            lineArtStrength = 64,
+            locked = false,
+            visible = true,
+        )
+        state = reducer.reduce(state, TraceIntent.CalibrationRestored(savedAdjustments))
+        assertEquals(CalibrationStatus.RESTORED, state.calibrationStatus)
+        assertEquals(0.42f, state.adjustments.opacity, 1e-6f)
+        assertEquals(1.35f, state.adjustments.scale, 1e-6f)
+        assertEquals(-12, state.adjustments.rotationDeg)
+        assertEquals(InkColor.VERMILION, state.adjustments.ink)
+        assertTrue(state.adjustments.lineArtEnabled)
+        assertEquals(64, state.adjustments.lineArtStrength)
+
+        // 非法保存值经 normalized 钳制，不破坏不变量。
+        val weirdSaved = Adjustments(opacity = 9f, scale = 0.01f, rotationDeg = 999, lineArtStrength = 999)
+        state = reducer.reduce(state, TraceIntent.CalibrationRestored(weirdSaved))
+        assertEquals(1f, state.adjustments.opacity, 1e-6f)
+        assertEquals(AdjustmentLimits.SCALE_MIN, state.adjustments.scale, 1e-6f)
+        assertEquals(AdjustmentLimits.ROTATION_MAX_DEG, state.adjustments.rotationDeg)
+        assertEquals(AdjustmentLimits.STRENGTH_MAX, state.adjustments.lineArtStrength)
 
         // INVALID 状态不允许渲染。
         state = reducer.reduce(state, TraceIntent.CalibrationInvalid(CalibrationError.POSE_LOST))

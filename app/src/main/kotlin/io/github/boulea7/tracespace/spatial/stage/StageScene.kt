@@ -57,6 +57,8 @@ data class StageSceneArt(
     val adjustments: Adjustments,
     val bitmap: Bitmap?,
     val bundledId: String?,
+    /** 线稿增强遮罩位图（IO 管线产出）；null 时面板按普通五色着色绘制原图。 */
+    val enhancedBitmap: Bitmap? = null,
 ) {
     /** 与上游 `TraceArtwork.drawable` 同一有效性条件（产品参数扩展为 adjustments）。 */
     val drawable: Boolean
@@ -106,6 +108,7 @@ fun StageScene(
                     adjustments = artwork.adjustments,
                     bitmap = artwork.bitmap,
                     bundledId = artwork.bundledId,
+                    enhancedBitmap = artwork.enhancedBitmap,
                     modifier = Modifier.fillMaxSize(),
                 )
             }

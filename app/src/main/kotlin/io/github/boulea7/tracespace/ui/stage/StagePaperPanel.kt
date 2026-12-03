@@ -7,14 +7,18 @@
  *  Copyright (c) 2026 Boulea7, MIT License）。
  *
  * TraceSpace 扩展：透明度 / 大小 / 旋转 / 可见性取自共享
- * `TraceSessionState.adjustments`（W2 控制台同源）；内置 16 张线稿没有
- * 位图，复用 `ui.art.drawBundledArt` 的同一批 500 视口冻结路径，在相同
- * 变换链内绘制，保证与图库缩略图同源。颜色着色 / 线稿增强位图管线在
- * 后续渲染步骤接入；本步先落地 placement 与 alpha / 旋转 / 缩放语义。
+ * `TraceSessionState.adjustments`（W2 控制台同源，拖动即时重组到本面板）；
+ * 导入位图的五色着色走 `core.LineArt.inkMatrix` ColorMatrix（白底→透明、
+ * 黑线→所选墨色，端点由 LineArtTest 锁定），线稿增强开启时改画 IO 产出、
+ * 按 referenceId + 强度桶缓存的白色 alpha 遮罩并换 `inkMaskMatrix`
+ * （切墨色只换矩阵不重算）。内置 16 张线稿是 Compose 程序化矢量，直接以
+ * 所选墨色 tint 绘制，与图库缩略图同源。
  */
 package io.github.boulea7.tracespace.ui.stage
 
 import android.graphics.Bitmap
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
 import android.graphics.RectF
 import androidx.compose.foundation.Canvas
@@ -29,6 +33,7 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.nativeCanvas
 import io.github.boulea7.tracespace.core.Adjustments
+import io.github.boulea7.tracespace.core.LineArt
 import io.github.boulea7.tracespace.core.PaperFrame
 import io.github.boulea7.tracespace.core.StageLayout
 import io.github.boulea7.tracespace.ui.art.drawBundledArt
@@ -55,10 +60,25 @@ fun StagePaperPanel(
     adjustments: Adjustments,
     bitmap: Bitmap?,
     bundledId: String?,
+    /** 线稿增强遮罩位图（IO 产出 + 缓存）；非空且增强开启时优先于原图。 */
+    enhancedBitmap: Bitmap? = null,
     modifier: Modifier = Modifier,
 ) {
     val paint = remember { Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG) }
     val destination = remember { RectF() }
+
+    val useEnhanced = adjustments.lineArtEnabled &&
+        enhancedBitmap != null && !enhancedBitmap.isRecycled
+    // ColorFilter 只在墨色 / 着色通路切换时重建；每帧只更新 Paint.alpha，
+    // 满足 SpatialView update 帧回调内零大对象分配的红线。
+    val inkColorFilter = remember(adjustments.ink, useEnhanced) {
+        val coefficients = if (useEnhanced) {
+            LineArt.inkMaskMatrix(adjustments.ink.argb)
+        } else {
+            LineArt.inkMatrix(adjustments.ink.argb)
+        }
+        ColorMatrixColorFilter(ColorMatrix(coefficients))
+    }
 
     Canvas(modifier = modifier) {
         val paper = frame ?: return@Canvas
@@ -70,12 +90,13 @@ fun StagePaperPanel(
         ) {
             return@Canvas
         }
-        val hasBitmap = bitmap != null && !bitmap.isRecycled
+        val sourceBitmap = if (useEnhanced) enhancedBitmap else bitmap
+        val hasBitmap = sourceBitmap != null && !sourceBitmap.isRecycled
         val hasBundled = bundledId != null
         if (!hasBitmap && !hasBundled) return@Canvas
 
-        val artWidthPx = if (hasBitmap) bitmap!!.width else BUNDLED_VIEWPORT_PX
-        val artHeightPx = if (hasBitmap) bitmap!!.height else BUNDLED_VIEWPORT_PX
+        val artWidthPx = if (hasBitmap) sourceBitmap!!.width else BUNDLED_VIEWPORT_PX
+        val artHeightPx = if (hasBitmap) sourceBitmap!!.height else BUNDLED_VIEWPORT_PX
         // 纸米 / 艺术像素：旋转拟合后再乘用户大小（reducer clamp 0.25..2）。
         val metersPerArtPixel = StageLayout.fittedPixelMeters(
             widthPx = artWidthPx,
@@ -88,6 +109,7 @@ fun StagePaperPanel(
         val halfHeightM = artHeightPx * metersPerArtPixel * 0.5f
 
         paint.alpha = (255f * adjustments.opacity.coerceIn(0f, 1f)).roundToInt()
+        paint.colorFilter = if (hasBitmap) inkColorFilter else null
 
         // 变换链与上游 PaperImage 逐段同构（嵌套顺序对应 Android Canvas
         // translate → scale → rotate 的矩阵复合）：
@@ -101,7 +123,7 @@ fun StagePaperPanel(
                     if (hasBitmap) {
                         destination.set(-halfWidthM, -halfHeightM, halfWidthM, halfHeightM)
                         drawIntoCanvas { surface ->
-                            surface.nativeCanvas.drawBitmap(bitmap, null, destination, paint)
+                            surface.nativeCanvas.drawBitmap(sourceBitmap, null, destination, paint)
                         }
                     } else {
                         // 内置矢量：500 视口坐标 → 纸米（mpp 缩放）并把

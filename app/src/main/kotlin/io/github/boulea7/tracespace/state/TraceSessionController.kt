@@ -89,7 +89,16 @@ class TraceSessionController {
 
     private var container: TraceAppContainer? = null
 
-    /** 由 [io.github.boulea7.tracespace.platform.SpatialApplication] 在启动时注入。 */
+    /**
+     * 已持久化的标定 profile 整表（`profiles.json` 的内存镜像）。按
+     * referenceId 一条最近 profile；由 hydration 载入，Stage runtime 在
+     * 标定成功 / 严格失效 / 重标确认时经下面的方法 upsert / 标记 / 删除并
+     * 异步落盘。Compose 不直接观察本表（HUD 只看会话状态），故用普通
+     * `@Volatile` 引用而非 StateFlow。
+     */
+    @Volatile
+    private var profiles: List<io.github.boulea7.tracespace.core.CalibrationProfile> = emptyList()
+
     fun attach(container: TraceAppContainer) {
         this.container = container
         container.loadAllAsync { bundle -> applyHydration(bundle) }
@@ -100,6 +109,7 @@ class TraceSessionController {
         // 内置 16 张以权威目录为准（按 id 合并），持久化的导入图追加在后。
         val imported = bundle.references.filterNot { it.isBundled }
         val refs = BundledLineArt.items + imported
+        profiles = bundle.profiles
         val recoveryKeys = bundle.recovery.values
         recoveryKey = when {
             recoveryKeys.any {
@@ -279,7 +289,55 @@ class TraceSessionController {
     fun setVisible(visible: Boolean) = dispatch(TraceIntent.SetVisible(visible))
 
     /** 重新标定二次确认成立（W2 按钮 3 秒确认态后调用）。 */
-    fun confirmRecalibrate() = dispatch(TraceIntent.RecalibrateConfirmed)
+    fun confirmRecalibrate() {
+        // 与 reducer 的锁定守卫一致：锁定时重标被拒，也不得删除 profile。
+        if (value.adjustments.locked) return
+        val referenceId = value.currentId
+        dispatch(TraceIntent.RecalibrateConfirmed)
+        // SPEC §5.5：确认重标即删除当前 reference 的 profile；下次进 Stage
+        // 不再自动恢复旧锚点，三点标定完成后以新 profile 覆盖。
+        if (referenceId != null) deleteProfile(referenceId)
+    }
+
+    // ------------------------------------------------------------------
+    // 标定 profile（profiles.json 内存镜像 + 原子落盘；docs/RUNTIME_WIRING.md §4）
+    // ------------------------------------------------------------------
+
+    /** 当前参考的最近一条 profile（含已失效记录；调用方按 isInvalidated 裁决）。 */
+    fun profileFor(referenceId: String?): io.github.boulea7.tracespace.core.CalibrationProfile? {
+        if (referenceId == null) return null
+        return profiles
+            .filter { it.referenceId == referenceId }
+            .maxByOrNull { it.createdAtEpochMs }
+    }
+
+    /**
+     * 标定成功：按 referenceId upsert 一条最近 profile（同一参考的旧记录
+     * （含失效记录）被替换），并异步原子写 `profiles.json`。
+     */
+    fun saveCalibrationProfile(profile: io.github.boulea7.tracespace.core.CalibrationProfile) {
+        profiles = profiles.filterNot { it.referenceId == profile.referenceId } + profile
+        container?.saveProfilesAsync(profiles)
+    }
+
+    /**
+     * 运行中严格失效（锚点移除 / 移动 / 覆盖丢失）：把该参考的 profile
+     * 标记 `invalidatedAt` 并落盘，下次进入 Stage 不自动恢复（SPEC §5.6）。
+     * 幂等：已有失效时间或无 profile 时不触发写盘。
+     */
+    fun markProfileInvalid(referenceId: String, nowMs: Long) {
+        val current = profiles.filter { it.referenceId == referenceId }
+        if (current.none { !it.isInvalidated }) return
+        profiles = profiles.map { if (it.referenceId == referenceId) it.invalidated(nowMs) else it }
+        container?.saveProfilesAsync(profiles)
+    }
+
+    /** 删除某参考的全部 profile 记录（重标确认 / 参考移除后的闭环）。 */
+    fun deleteProfile(referenceId: String) {
+        if (profiles.none { it.referenceId == referenceId }) return
+        profiles = profiles.filterNot { it.referenceId == referenceId }
+        container?.saveProfilesAsync(profiles)
+    }
 
     // ------------------------------------------------------------------
     // Stage 入口结果 / 校准回调（Stage runtime 步骤接入）

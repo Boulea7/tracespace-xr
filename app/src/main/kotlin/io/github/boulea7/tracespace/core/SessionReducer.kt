@@ -58,8 +58,12 @@ sealed interface TraceIntent {
     object CalibrationRecovered : TraceIntent
     /** 严格失效（锚点移除 / 移动 / 覆盖丢失 / 姿态超时）。 */
     data class CalibrationInvalid(val reason: CalibrationError) : TraceIntent
-    /** 跨会话锚点恢复成功。 */
-    object CalibrationRestored : TraceIntent
+    /**
+     * 跨会话锚点恢复成功。[adjustments] 为 profile 保存的全部调整参数时
+     * 一并套用（SPEC §5.6：恢复 frame 与全部调整）；null 表示仅恢复状态
+     * （测试 / 旧调用方），当前调整保留。
+     */
+    data class CalibrationRestored(val adjustments: Adjustments? = null) : TraceIntent
     /** 重新标定二次确认成立：清标定回第 1 步，调整参数保留。 */
     object RecalibrateConfirmed : TraceIntent
     /** 退出 Stage（进行中的标定放弃；已完成状态保留）。 */
@@ -218,13 +222,17 @@ object TraceSessionReducer {
             statusArg = null,
         )
 
-        TraceIntent.CalibrationRestored -> state.copy(
+        is TraceIntent.CalibrationRestored -> state.copy(
             calibrationStatus = CalibrationStatus.RESTORED,
             calibrationStep = CalibrationStep.DONE,
             invalidReason = null,
             calibFeedback = null,
             statusKey = TraceStatusKey.RESTORED,
             statusArg = null,
+            // 恢复 profile 时套用保存的全部调整（经 normalized 保证不变量）；
+            // 锁定 / 隐藏状态也按保存值恢复，用户可在 Stage 内用 L / H 或 W2 改回。
+            adjustments = intent.adjustments?.let { AdjustmentsRules.normalized(it) }
+                ?: state.adjustments,
         )
 
         TraceIntent.RecalibrateConfirmed ->

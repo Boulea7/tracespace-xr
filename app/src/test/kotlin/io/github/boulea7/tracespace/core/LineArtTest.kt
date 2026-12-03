@@ -91,6 +91,62 @@ class LineArtTest {
     }
 
     @Test
+    fun inkMatrixMatchesTintEndpointsIn255Space() {
+        val ink = InkColor.INDIGO.argb
+        val m = LineArt.inkMatrix(ink)
+        assertEquals(20, m.size)
+        val inkR = (ink ushr 16) and 0xFF
+        val inkG = (ink ushr 8) and 0xFF
+        val inkB = ink and 0xFF
+        // RGB 三行：零系数 + 恒定墨色偏移。
+        assertEquals(inkR.toFloat(), m[4])
+        assertEquals(inkG.toFloat(), m[9])
+        assertEquals(inkB.toFloat(), m[14])
+        // alpha 行：A' = 255 - 0.299R - 0.587G - 0.114B（源 alpha=255）。
+        fun matrixAlpha(r: Int, g: Int, b: Int): Int =
+            (m[15] * r + m[16] * g + m[17] * b + m[19]).toInt().coerceIn(0, 255)
+        // 纯白底 → alpha 0（与 tintArgb 白底透明端点一致）。
+        assertEquals(0, matrixAlpha(255, 255, 255))
+        // 纯黑线 → alpha 255。
+        assertEquals(255, matrixAlpha(0, 0, 0))
+        // 矩阵输出 RGB 恒为墨色（与 tintArgb 的 RGB 端点一致）。
+        fun matrixR(): Int = m[4].toInt()
+        assertEquals(inkR, matrixR())
+        // 中灰 (128,128,128) 的矩阵 alpha 与纯函数参考同值（浮点截断允许 1 级差）。
+        val midAlpha = matrixAlpha(128, 128, 128)
+        val tinted = LineArt.tintArgb(0xFF808080.toInt(), ink)
+        val tintedAlpha = (tinted ushr 24) and 0xFF
+        assertTrue("matrix=$midAlpha tint=$tintedAlpha", kotlin.math.abs(midAlpha - tintedAlpha) <= 1)
+    }
+
+    @Test
+    fun inkMaskMatrixKeepsEnhancedAlphaAndPaintsInk() {
+        val ink = InkColor.VERMILION.argb
+        val m = LineArt.inkMaskMatrix(ink)
+        // alpha 行直通源 alpha：A' = A。
+        assertEquals(0f, m[15])
+        assertEquals(0f, m[16])
+        assertEquals(0f, m[17])
+        assertEquals(1f, m[18])
+        assertEquals(0f, m[19])
+        // RGB 行输出朱红。
+        assertEquals(((ink ushr 16) and 0xFF).toFloat(), m[4])
+        assertEquals(((ink ushr 8) and 0xFF).toFloat(), m[9])
+        assertEquals((ink and 0xFF).toFloat(), m[14])
+    }
+
+    @Test
+    fun enhanceMaskArgbIsWhiteRgbWithCurveAlpha() {
+        val white = 0xFFFFFFFF.toInt()
+        val mask = LineArt.enhanceMaskArgb(white, 50)
+        assertEquals(0, (mask ushr 24) and 0xFF) // 白底透明
+        assertEquals(0x00FFFFFF, mask and 0x00FFFFFF) // RGB 置白
+        val blackMask = LineArt.enhanceMaskArgb(0xFF000000.toInt(), 100)
+        assertEquals(255, (blackMask ushr 24) and 0xFF) // 黑线条全 alpha
+        assertEquals(0x00FFFFFF, blackMask and 0x00FFFFFF)
+    }
+
+    @Test
     fun sobelFindsVerticalEdgeAndUniformRegionsAreFlat() {
         // 4x4：左两列黑、右两列白，形成竖直边缘。
         val w = 4

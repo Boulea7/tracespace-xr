@@ -88,6 +88,56 @@ object LineArt {
         inkArgb = inkArgb,
     )
 
+    /**
+     * 普通五色着色的 Android `ColorMatrix` 系数（4×5 行优先，Android
+     * `ColorMatrixColorFilter` 的 255 空间约定：前四列乘 0..255 分量，
+     * 第五列为 0..255 偏移）。
+     *
+     * 对不透明线稿位图（扫描 / 照片，源 alpha=255）与 [tintArgb] 端点同构：
+     * RGB 三行输出恒定墨色；alpha 行 `255 - 0.299R - 0.587G - 0.114B`
+     * 即 `alpha = 255 * (1 - L)`——纯白底（lum=255）→ alpha 0，
+     * 纯黑线（lum=0）→ 所选墨色实色。带逐像素 alpha 的 PNG 请走
+     * [enhanceMaskArgb] 增强遮罩 + [inkMaskMatrix] 通路。
+     */
+    fun inkMatrix(inkArgb: Int): FloatArray {
+        val r = (inkArgb ushr 16) and 0xFF
+        val g = (inkArgb ushr 8) and 0xFF
+        val b = inkArgb and 0xFF
+        return floatArrayOf(
+            0f, 0f, 0f, 0f, r.toFloat(),
+            0f, 0f, 0f, 0f, g.toFloat(),
+            0f, 0f, 0f, 0f, b.toFloat(),
+            -0.299f, -0.587f, -0.114f, 0f, 255f,
+        )
+    }
+
+    /**
+     * 线稿增强遮罩的着色矩阵：RGB 行输出恒定墨色，alpha 行直通遮罩自带的
+     * 增强 alpha（`A' = A`）。增强位图按 `referenceId + strengthBucket`
+     * 缓存且像素 RGB 置白，切换墨色只需换本矩阵、不重算增强。
+     */
+    fun inkMaskMatrix(inkArgb: Int): FloatArray {
+        val r = (inkArgb ushr 16) and 0xFF
+        val g = (inkArgb ushr 8) and 0xFF
+        val b = inkArgb and 0xFF
+        return floatArrayOf(
+            0f, 0f, 0f, 0f, r.toFloat(),
+            0f, 0f, 0f, 0f, g.toFloat(),
+            0f, 0f, 0f, 0f, b.toFloat(),
+            0f, 0f, 0f, 1f, 0f,
+        )
+    }
+
+    /**
+     * 线稿增强遮罩像素：RGB 置白（供 [inkMaskMatrix] 替换为墨色），
+     * alpha 取 [enhanceAlpha] 冻结曲线。与 [enhanceArgb] 的区别是不烘焙
+     * 墨色，使同一张增强位图可被五种墨色复用。
+     */
+    fun enhanceMaskArgb(argb: Int, strength: Int): Int {
+        val alpha = enhanceAlpha(luminanceOfArgb(argb), strength)
+        return (alpha shl 24) or 0x00FFFFFF
+    }
+
     /** 强度缓存桶（0..10）：`referenceId + strengthBucket` 作为增强位图缓存键。 */
     fun strengthBucket(strength: Int): Int = strength.coerceIn(0, 100) / 10
 

@@ -17,8 +17,10 @@
  */
 package io.github.boulea7.tracespace.spatial.stage
 
+import io.github.boulea7.tracespace.core.CalibrationError
 import io.github.boulea7.tracespace.core.CalibrationFlowState
 import io.github.boulea7.tracespace.core.CalibrationMachine
+import io.github.boulea7.tracespace.core.CalibrationProfile
 import io.github.boulea7.tracespace.core.CalibrationStep
 import io.github.boulea7.tracespace.core.Clock
 import io.github.boulea7.tracespace.core.Countdown
@@ -80,11 +82,26 @@ class TraceStageRuntime(
     private var countdown: Countdown = Countdown.markCountdown()
     private var countdownSeconds: Int = 0
 
+    // ---- 跨会话 profile 恢复 / 保存闭环（docs/RUNTIME_WIRING.md §4）----
+    /** 启动恢复尝试阶段；每个 runtime 实例（= 一次 Stage 进入）独立。 */
+    private enum class ProfileRestorePhase { WAITING, RESTORED, GAVE_UP }
+
+    private var profileRestorePhase: ProfileRestorePhase = ProfileRestorePhase.WAITING
+    private var profileRestoreDeadlineMs: Long = 0L
+
+    /**
+     * 当前标定闭环对应的 anchor id：启动时为待恢复 profile 的 anchorUuid，
+     * 标定完成 / 恢复成功后为 machine flow 的 anchorId。跟踪失效事件只对
+     * 该 anchor 生效（对齐上游 `invalidate(id)` 的 `paper.anchorId == id` 过滤）。
+     */
+    private var profileAnchorId: String? = null
+
     /** 在 Stage 组合的 scope 中启动跟踪循环与 UI 轮询；重复调用先清理。 */
     fun start(scope: CoroutineScope) {
         if (this.scope === scope && runner != null) return
         close()
         this.scope = scope
+        resetProfileRestore()
         val currentRunner = newRunner()
         runner = currentRunner
         currentRunner.start(scope)
@@ -107,6 +124,9 @@ class TraceStageRuntime(
         runner = null
         scope = null
         terminalReported = null
+        profileAnchorId = null
+        profileRestorePhase = ProfileRestorePhase.WAITING
+        profileRestoreDeadlineMs = 0L
     }
 
     /** 倒计时按钮：空闲 → 启动 3 s；运行中 → 取消（对齐 B `onCount` 翻转）。 */
@@ -150,6 +170,12 @@ class TraceStageRuntime(
         flow = outcome.flow
         currentRunner.calibrationContext = calibrationContext()
 
+        // 完成序列（docs/RUNTIME_WIRING.md §4）：先构造并保存 profile，
+        // 再派发 DONE 推进 + CalibrationSucceeded（Controller 仍是唯一状态入口）。
+        if (outcome is StageMarkOutcome.Completed) {
+            saveCompletedProfile(outcome.flow, nowMs)
+        }
+
         CalibrationBridge.intentsFor(outcome).forEach(controller::dispatch)
 
         when (outcome) {
@@ -167,6 +193,27 @@ class TraceStageRuntime(
         publishSnapshot()
     }
 
+    /**
+     * 三点完成 → 用当前 anchor basis 构造 [CalibrationProfile] 并交 Controller
+     * upsert 落盘。basis 缺失（理论上不会：命中来自房间表面）时跳过保存，
+     * 标定成功态与纸面渲染不受影响。
+     */
+    private fun saveCompletedProfile(completedFlow: CalibrationFlowState, nowMs: Long) {
+        val currentRunner = runner ?: return
+        val anchorId = completedFlow.anchorId ?: return
+        val basis = currentRunner.surfaceFor(anchorId)?.basis
+        val profile = StageProfileBridge.buildProfile(
+            referenceId = controller.value.currentId,
+            flow = completedFlow,
+            basis = basis,
+            adjustments = controller.value.adjustments,
+            nowMs = nowMs,
+        ) ?: return
+        controller.saveCalibrationProfile(profile)
+        profileAnchorId = profile.anchorUuid
+        profileRestorePhase = ProfileRestorePhase.RESTORED
+    }
+
     /** 标定中途「重新取点」：本机 flow 回第 1 点，Controller 步骤同步回 AIM_TL。 */
     fun retakeCorners() {
         resetCalibrationFlow()
@@ -174,11 +221,13 @@ class TraceStageRuntime(
         publishSnapshot()
     }
 
-    /** HUD / R 键的重新标定：清本机 flow 并走 Controller 的重标确认迁移（锁定守卫在 reducer）。 */
+    /** HUD / R 键的重新标定：清本机 flow 并走 Controller 的重标确认迁移
+     *  （锁定守卫在 Controller / reducer；[TraceSessionController.confirmRecalibrate]
+     *  同时删除当前 reference 的 profile，SPEC §5.5）。 */
     fun requestRecalibrate() {
         if (controller.value.adjustments.locked) return
         resetCalibrationFlow()
-        controller.dispatch(TraceIntent.RecalibrateConfirmed)
+        controller.confirmRecalibrate()
         publishSnapshot()
     }
 
@@ -187,6 +236,7 @@ class TraceStageRuntime(
         val activeScope = scope ?: return
         runner?.close()
         terminalReported = null
+        resetProfileRestore()
         val currentRunner = newRunner()
         runner = currentRunner
         currentRunner.start(activeScope)
@@ -251,18 +301,101 @@ class TraceStageRuntime(
 
     /**
      * 平面失效事件（锚点 REMOVED / 移动 >1 mm / 已取点不被覆盖）：
-     * 重置本机三点流程（对齐上游 `invalidate → withoutAnchor`），取消倒计时
-     * 与反馈窗，派发 `CalibrationInvalid` 让 HUD 进入失效态并提供重标。
+     * 对齐上游 `TraceTracking.invalidate(id)` 的过滤——只有事件 anchor 属于
+     * 当前标定 anchor（[CalibrationFlowState.anchorId]）或启动时待恢复
+     * profile 的 anchor（[profileAnchorId]）才清空本机三点流程；房间内其他
+     * 平面锚点的事件与本纸无关。命中相关 anchor 时取消倒计时 / 反馈窗，
+     * 把当前 reference 的 profile 标记失效落盘（下次不自动恢复），并派发
+     * `CalibrationInvalid` 让 HUD 进入 INVALID 态提供重标。
      * `PendingAimLost` 只清待取准星（runner 已清 snapshot.aim），不丢 marks。
      */
     private fun onTrackingEvent(event: StageTrackingEvent) {
         val reason = CalibrationBridge.invalidationReason(event) ?: return
+        val relevantAnchorId = flow.anchorId ?: profileAnchorId
+        if (relevantAnchorId != null && event.anchorId != relevantAnchorId) return
+        handleStrictInvalidation(reason)
+    }
+
+    /**
+     * 严格失效的统一收尾：重置本机 machine 流程、取消倒计时 / 反馈、同步
+     * runner 标定上下文、落盘 profile 失效并派发 Controller 失效意图。
+     * 启动恢复裁决出确定性失败（锚点移动 / 覆盖丢失）时也走这里，使 HUD
+     * 直接进入 A 已有的 INVALID + 重标提示态（任务第 3 步验收项）。
+     */
+    private fun handleStrictInvalidation(reason: CalibrationError) {
         flow = CalibrationMachine().invalidateMidCalibration(reason)
         countdown = countdown.cancel()
         countdownSeconds = 0
         cancelFeedbackTimer()
+        profileRestorePhase = ProfileRestorePhase.GAVE_UP
         runner?.calibrationContext = calibrationContext()
+        controller.value.currentId?.let { referenceId ->
+            controller.markProfileInvalid(referenceId, clock.nowMillis())
+        }
         controller.reportCalibrationInvalid(reason)
+        publishSnapshot()
+    }
+
+    // ------------------------------------------------------------------
+    // Profile 跨会话恢复（Stage 启动后随 50 ms 快照轮询尝试）
+    // ------------------------------------------------------------------
+
+    /** 初始化 / 重置一次 Stage 进入的恢复尝试：取当前参考未失效 profile 的 anchor。 */
+    private fun resetProfileRestore() {
+        profileRestorePhase = ProfileRestorePhase.WAITING
+        profileRestoreDeadlineMs = clock.nowMillis() + PROFILE_RESTORE_WINDOW_MS
+        val profile = controller.profileFor(controller.value.currentId)
+        profileAnchorId = profile?.takeIf { !it.isInvalidated }?.anchorUuid
+    }
+
+    /**
+     * 每次 UI 轮询（50 ms）调用：房间表面就绪后用 [StageProfileBridge]
+     * 裁决恢复。成功 → 用重建 frame 填充本机 completed flow 并派发带
+     * adjustments 载荷的 `CalibrationRestored`；确定性失败 → INVALID 通路；
+     * 锚点尚未出现则等到 [PROFILE_RESTORE_WINDOW_MS]（覆盖 3.5 s 快照 +
+     * 合并余量），超时静默回到三点标定（SPEC §5.6：不弹错误框）。
+     */
+    private fun tryRestoreProfile() {
+        if (profileRestorePhase != ProfileRestorePhase.WAITING) return
+        val referenceId = controller.value.currentId
+        val profile = controller.profileFor(referenceId)
+        if (profile == null || profile.isInvalidated) {
+            profileRestorePhase = ProfileRestorePhase.GAVE_UP
+            return
+        }
+        val currentRunner = runner ?: return
+        when (val outcome = StageProfileBridge.restore(
+            profile = profile,
+            surface = currentRunner.surfaceFor(profile.anchorUuid),
+        )) {
+            is StageProfileBridge.RestoreOutcome.Restored -> applyRestoredProfile(profile, outcome)
+            is StageProfileBridge.RestoreOutcome.Unavailable ->
+                handleStrictInvalidation(outcome.reason)
+            StageProfileBridge.RestoreOutcome.Pending -> {
+                if (clock.nowMillis() >= profileRestoreDeadlineMs) {
+                    profileRestorePhase = ProfileRestorePhase.GAVE_UP
+                }
+            }
+        }
+    }
+
+    /** 恢复成功：本机 flow 直接进入已完成视图（frame + 世界三点），Controller 切 RESTORED 并套用保存调整。 */
+    private fun applyRestoredProfile(
+        profile: CalibrationProfile,
+        restored: StageProfileBridge.RestoreOutcome.Restored,
+    ) {
+        flow = CalibrationFlowState(
+            anchorId = profile.anchorUuid,
+            marks = restored.worldMarks,
+            step = CalibrationStep.DONE,
+            frame = restored.frame,
+            lastError = null,
+            completed = true,
+        )
+        profileAnchorId = profile.anchorUuid
+        profileRestorePhase = ProfileRestorePhase.RESTORED
+        runner?.calibrationContext = calibrationContext()
+        controller.dispatch(TraceIntent.CalibrationRestored(profile.adjustments))
         publishSnapshot()
     }
 
@@ -286,6 +419,10 @@ class TraceStageRuntime(
         countdown = countdown.cancel()
         countdownSeconds = 0
         cancelFeedbackTimer()
+        // 显式重取 / 重标后旧 profile 闭环作废（重标确认已删 profile），
+        // 不再尝试自动恢复。
+        profileAnchorId = null
+        profileRestorePhase = ProfileRestorePhase.GAVE_UP
         runner?.calibrationContext = calibrationContext()
     }
 
@@ -293,6 +430,9 @@ class TraceStageRuntime(
         StageCalibrationContext(anchorId = flow.anchorId, marks = flow.marks)
 
     private fun publishSnapshot() {
+        // 恢复尝试可能把 flow 替换为已完成的 RESTORED frame；必须在构造
+        // UI 快照之前执行（成功 / 失效分支内部会递归 publish，阶段守卫防重入）。
+        tryRestoreProfile()
         val snapshot = runner?.snapshot
         val phase = snapshot?.phase ?: StageTrackingPhase.STOPPED
         val terminal = when (phase) {
@@ -324,5 +464,11 @@ class TraceStageRuntime(
 
         /** 倒计时起始显示秒数（`CalibrationConstants.MARK_COUNTDOWN_MS` = 3000）。 */
         const val COUNTDOWN_START_SECONDS = 3
+
+        /**
+         * 启动恢复等待房间快照的窗口：上游 `loadAllAnchors` 超时 3.5 s，
+         * 加 0.5 s 合并 / 调度余量；超时后静默回到三点标定。
+         */
+        const val PROFILE_RESTORE_WINDOW_MS: Long = 4_000L
     }
 }

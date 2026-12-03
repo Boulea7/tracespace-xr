@@ -148,7 +148,15 @@ fun rememberStageEnhancedMask(
         }
         value = withContext(Dispatchers.IO) {
             runCatching {
-                cache.getOrCreate(key) { StageLineArtEnhancer.enhanceMask(sourceBitmap, strength) }
+                // 缓存键按桶号（strength/10）生成，烘焙强度也必须用桶代表值
+                // bucket*10（enhanceMask 内部同样归一化），保证键与烘焙曲线一致；
+                // 桶内拖动滑块不会重启 produceState，故不能把首次原始强度传入。
+                cache.getOrCreate(key) {
+                    StageLineArtEnhancer.enhanceMask(
+                        sourceBitmap,
+                        StageLineArtCache.bucketStrength(strength),
+                    )
+                }
             }.getOrNull()
         }
     }

@@ -33,6 +33,9 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.pico.spatial.ui.platform.containers.LocalSpatialNavigator
 import io.github.boulea7.tracespace.core.AdjustmentLimits
 import io.github.boulea7.tracespace.core.CalibrationStatus
@@ -73,6 +76,11 @@ import kotlinx.coroutines.launch
  * 不变量：米制纸面叠加只在机器构建出有效 frame 后由 Scene 渲染；
  * Stage 组合销毁（系统返回 / 退出按钮 / 系统关闭）时同步 ExitStage 并
  * 释放跟踪会话与 ECS 实体。
+ *
+ * 后台暂停 / 恢复时按生命周期释放与重建跟踪会话的模式
+ * Adapted from pico-space-pro-kit examples/tracing-table (MIT)
+ * （upstream `TracingApp.PaperStage` 的 `LocalLifecycleOwner` RESUMED 观察 +
+ * `LaunchedEffect(active) { tracker.run() }`，Copyright (c) 2026 Boulea7）。
  */
 @Composable
 fun PaperStageContent(controller: TraceSessionController) {
@@ -110,6 +118,22 @@ fun PaperStageContent(controller: TraceSessionController) {
             runtime.close()
             controller.dispatch(TraceIntent.ExitStage)
         }
+    }
+
+    // 生命周期后台暂停（Home / 系统遮罩使 Activity 低于 RESUMED，但 Stage
+    // 组合通常仍存活）：释放平面 / 头姿 provider 与轮询；回到 RESUMED 重建
+    // 跟踪会话。flow.frame 与 profile 恢复态由 runtime 保留（对齐上游 B）。
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, runtime) {
+        val observer = LifecycleEventObserver { _, _ ->
+            if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                runtime.resumeTracking()
+            } else {
+                runtime.pauseTracking()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     // 场景 ECS 失败对齐上游：置失败态后关闭 Stage，W1 错误条可重试。
@@ -211,6 +235,15 @@ internal fun StageCalibrationContent(
     val copy = controller.copy
     val opaque = state.settings.reduceTransparency
     val locked = state.adjustments.locked
+
+    // 倒计时切换按钮的无障碍名称必须与当前动作同源：运行中可见文本是
+    // 「取消倒计时 / Cancel countdown」，contentDescription 不能恒为启动动作。
+    val countdownToggleText = if (hud.countdownRunning) {
+        copy.status(io.github.boulea7.tracespace.core.TraceStatusKey.CALIB_CANCEL_COUNTDOWN)
+    } else {
+        copy.stageMarkCountdown
+    }
+    val countdownToggleDesc = countdownToggleText
 
     val cornerIndex = when (state.calibrationStatus) {
         CalibrationStatus.CALIBRATED, CalibrationStatus.RESTORED -> 3
@@ -346,15 +379,11 @@ internal fun StageCalibrationContent(
             state.calibrationStatus == CalibrationStatus.CALIBRATING -> {
                 StageHudActionRow {
                     TraceButton(
-                        text = if (hud.countdownRunning) {
-                            copy.status(io.github.boulea7.tracespace.core.TraceStatusKey.CALIB_CANCEL_COUNTDOWN)
-                        } else {
-                            copy.stageMarkCountdown
-                        },
+                        text = countdownToggleText,
                         onClick = onToggleCountdown,
                         tone = TraceTone.PRIMARY,
                         leadingIcon = TraceIcons.FrameCorners,
-                        contentDescription = copy.stageMarkCountdown,
+                        contentDescription = countdownToggleDesc,
                         modifier = Modifier.weight(1f).height(TraceTokens.ButtonMinHeight),
                     )
                     TraceButton(
@@ -368,12 +397,15 @@ internal fun StageCalibrationContent(
                 }
                 StageHudActionRow {
                     if (cornerIndex > 0) {
+                        // 三按钮等宽行去掉 leadingIcon：556 dp 卡内每个按钮约
+                        // 161 dp，图标 + 间距会把英文长标签（Retake corners）
+                        // 的文本预算压到 ~99 dp 而省略；图标语义由文本与
+                        // contentDescription 承载（评审 finding #8）。
                         TraceButton(
                             text = copy.stageRetakeCorners,
                             onClick = onRetake,
                             enabled = !locked,
                             tone = TraceTone.SECONDARY,
-                            leadingIcon = TraceIcons.Refresh,
                             contentDescription = copy.stageRetakeCorners,
                             modifier = Modifier.weight(1f).height(TraceTokens.ButtonMinHeight),
                         )
@@ -382,7 +414,6 @@ internal fun StageCalibrationContent(
                         text = copy.stageOpenConsole,
                         onClick = onOpenConsole,
                         tone = TraceTone.FROST,
-                        leadingIcon = TraceIcons.Console,
                         contentDescription = copy.openConsole,
                         modifier = Modifier.weight(1f).height(TraceTokens.ButtonMinHeight),
                     )
@@ -390,7 +421,6 @@ internal fun StageCalibrationContent(
                         text = copy.stageExit,
                         onClick = onExit,
                         tone = TraceTone.SECONDARY,
-                        leadingIcon = TraceIcons.Close,
                         contentDescription = copy.stageExit,
                         modifier = Modifier.weight(1f).height(TraceTokens.ButtonMinHeight),
                     )
@@ -401,6 +431,7 @@ internal fun StageCalibrationContent(
             else -> {
                 // CALIBRATED / RESTORED / INVALID / NO_REFERENCE：纸面已由
                 // StageScene 按 frame 渲染；HUD 提供重标 / 控制台 / 退出。
+                // 三按钮等宽行同样不放 leadingIcon，保证英文标签完整（见上）。
                 StageHudActionRow {
                     TraceButton(
                         text = copy.recalibrate,
@@ -411,7 +442,6 @@ internal fun StageCalibrationContent(
                         } else {
                             TraceTone.FROST
                         },
-                        leadingIcon = TraceIcons.Refresh,
                         contentDescription = copy.recalibrate,
                         modifier = Modifier.weight(1f).height(TraceTokens.ButtonMinHeight),
                     )
@@ -419,7 +449,6 @@ internal fun StageCalibrationContent(
                         text = copy.stageOpenConsole,
                         onClick = onOpenConsole,
                         tone = TraceTone.FROST,
-                        leadingIcon = TraceIcons.Console,
                         contentDescription = copy.openConsole,
                         modifier = Modifier.weight(1f).height(TraceTokens.ButtonMinHeight),
                     )
@@ -427,7 +456,6 @@ internal fun StageCalibrationContent(
                         text = copy.stageExit,
                         onClick = onExit,
                         tone = TraceTone.SECONDARY,
-                        leadingIcon = TraceIcons.Close,
                         contentDescription = copy.stageExit,
                         modifier = Modifier.weight(1f).height(TraceTokens.ButtonMinHeight),
                     )

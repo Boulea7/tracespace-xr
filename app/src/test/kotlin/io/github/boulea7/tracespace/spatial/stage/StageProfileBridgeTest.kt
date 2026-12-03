@@ -82,10 +82,53 @@ class StageProfileBridgeTest {
     }
 
     @Test
-    fun buildProfileConvertsWorldMarksThroughTranslatedAnchorBasis() {
+    fun fromBasisPointsConvertsTransformedWorldPointsToOriginAndAxes() {
+        // 真机形状：O=(0.3,0.75,-0.5)，单位 LocalBasis 经含平移 / 旋转的
+        // 锚点仿射变换后得到四个世界点；这里用纯平移 + 单位轴锁定减法契约。
+        val origin = Vec3(0.3f, 0.75f, -0.5f)
+        val pointBasis = listOf(origin, origin + Vec3.X, origin + Vec3.Y, origin + Vec3.Z)
+        val transform = AnchorTransform.fromBasisPoints(pointBasis)!!
+        assertEquals(origin, transform.origin)
+        // tip - origin 的浮点减法有 ~1e-8 舍入，用容差比较轴。
+        assertEquals(1f, transform.xAxis.x, 1e-6f)
+        assertEquals(0f, transform.xAxis.y, 1e-6f)
+        assertEquals(0f, transform.xAxis.z, 1e-6f)
+        assertEquals(0f, transform.yAxis.x, 1e-6f)
+        assertEquals(1f, transform.yAxis.y, 1e-6f)
+        assertEquals(0f, transform.yAxis.z, 1e-6f)
+        assertEquals(0f, transform.zAxis.x, 1e-6f)
+        assertEquals(0f, transform.zAxis.y, 1e-6f)
+        assertEquals(1f, transform.zAxis.z, 1e-6f)
+        // 往返：局部点 → 世界点 = O + 轴分量。
+        val local = Vec3(0.21f, 0.30f, 0f)
+        val expectedWorld = origin + Vec3(0.21f, 0.30f, 0f)
+        assertEquals(expectedWorld.x, transform.toWorld(local).x, 1e-6f)
+        assertEquals(expectedWorld.y, transform.toWorld(local).y, 1e-6f)
+        assertEquals(expectedWorld.z, transform.toWorld(local).z, 1e-6f)
+
+        // size != 4 / 含非有限点 → null（旧 fromBasis 不做有限校验）。
+        assertNull(AnchorTransform.fromBasisPoints(listOf(origin, origin + Vec3.X)))
+        val nonFinite = listOf(
+            origin,
+            Vec3(Float.NaN, 0f, 0f),
+            origin + Vec3.Y,
+            origin + Vec3.Z,
+        )
+        assertNull(AnchorTransform.fromBasisPoints(nonFinite))
+
+        // 原点为 0 的单位点 basis 与轴形式重合（旧夹具掩盖问题的原因）。
+        val identityPoints = listOf(Vec3.ZERO, Vec3.X, Vec3.Y, Vec3.Z)
+        val viaPoints = AnchorTransform.fromBasisPoints(identityPoints)!!
+        assertEquals(AnchorTransform.IDENTITY, viaPoints)
+    }
+
+    @Test
+    fun buildProfileConvertsWorldMarksThroughTranslatedPointBasis() {
         val origin = Vec3(0.2f, 0.1f, 0.3f)
-        val basis = listOf(origin, Vec3.X, Vec3.Y, Vec3.Z)
-        val anchor = AnchorTransform.fromBasis(basis)!!
+        // 与 StagePlaneRoomTest.squareAnchor(origin=) 及 PicoStageTrackingSources
+        // 真实输出同形：四个「变换后世界点」，而非 [origin, 单位轴...]。
+        val basis = listOf(origin, origin + Vec3.X, origin + Vec3.Y, origin + Vec3.Z)
+        val anchor = AnchorTransform.fromBasisPoints(basis)!!
         val local = listOf(
             Vec3(0.10f, 0.10f, 0f),
             Vec3(0.31f, 0.10f, 0f),
@@ -106,8 +149,10 @@ class StageProfileBridgeTest {
             assertEquals(expected.y, profile.localMarks[index].y, 1e-5f)
             assertEquals(expected.z, profile.localMarks[index].z, 1e-5f)
         }
+        // 原始四点基线原样保留（漂移比较用点形式）。
+        assertEquals(basis, profile.basisBaseline)
 
-        // 当前房间用同一 basis + 平移后的覆盖三角形 → 恢复出的世界三点一致。
+        // 当前房间用同一点 basis + 平移后的覆盖三角形 → 恢复出的世界三点一致。
         val surface = StageSurface("anchor-1", basis, coveringTriangles(origin))
         val outcome = StageProfileBridge.restore(profile, surface)
         assertTrue(outcome is StageProfileBridge.RestoreOutcome.Restored)
@@ -159,8 +204,14 @@ class StageProfileBridgeTest {
         val profile = StageProfileBridge.buildProfile(
             "ref-1", completedFlow(), identityBasis, Adjustments(), 1L,
         )!!
-        // 原点沿 X 位移 11 mm（> 1 mm 阈值）。
-        val movedBasis = listOf(Vec3(0.011f, 0f, 0f), Vec3.X, Vec3.Y, Vec3.Z)
+        // 点形式 basis：原点沿 X 位移 11 mm（> 1 mm 阈值），轴点随原点平移。
+        val movedOrigin = Vec3(0.011f, 0f, 0f)
+        val movedBasis = listOf(
+            movedOrigin,
+            movedOrigin + Vec3.X,
+            movedOrigin + Vec3.Y,
+            movedOrigin + Vec3.Z,
+        )
         val surface = StageSurface("anchor-1", movedBasis, coveringTriangles())
 
         val outcome = StageProfileBridge.restore(profile, surface)

@@ -78,6 +78,15 @@ class StageTrackingRunner(
      */
     fun surfaceFor(anchorId: String): StageSurface? = room.surface(anchorId)
 
+    /**
+     * 平面 / 头姿 provider 是否均处于运行态，作为
+     * [io.github.boulea7.tracespace.core.RecoveryMonitor] 的 `providerRunning`
+     * 输入：会话 finally 释放（stop）或 provider 自身离开 RUNNING/STARTED 时
+     * 头姿中断状态机按 POSE_LOST 裁决。
+     */
+    val providersRunning: Boolean
+        get() = planes.state == StagePlaneState.RUNNING && head.state == StageHeadState.STARTED
+
     private var sessionJob: Job? = null
     private var snapshotJob: Job? = null
     private var planeSubscription: StageSubscription? = null

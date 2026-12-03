@@ -24,9 +24,10 @@ object StageProfileBridge {
      * 标定完成序列 → 待持久化 profile。
      *
      * - `anchorUuid` 取首个取点的 anchorId（machine 已保证三点同 anchor）；
-     * - `basis` 取跟踪房间为该 anchor 保存的基线四向量（与上游 `put()`
+     * - `basis` 取跟踪房间为该 anchor 保存的基线四**世界点**（与上游 `put()`
      *   用 `anchor.transform` 变换单位 LocalBasis 同一算法，且经防亚毫米
-     *   累积保留）；
+     *   累积保留）；构造轴变换时用 [AnchorTransform.fromBasisPoints] 把
+     *   `[O, O+Rx, O+Ry, O+Rz]` 还原为原点 + 三轴；
      * - 三点世界坐标经 [AnchorTransform.fromFrameAnchor] 转锚点局部坐标；
      * - adjustments 取共享控制器当前值并经 [AdjustmentsRules.normalized]。
      *
@@ -45,7 +46,8 @@ object StageProfileBridge {
         val anchorUuid = flow.anchorId?.takeIf { it.isNotBlank() } ?: return null
         if (flow.marks.size != 3) return null
         val baseline = basis?.takeIf { it.size == 4 } ?: return null
-        val anchor = AnchorTransform.fromBasis(baseline) ?: return null
+        // 房间 basis 是四个变换后世界点（真机形状），轴 = tip - origin。
+        val anchor = AnchorTransform.fromBasisPoints(baseline) ?: return null
 
         val localMarks = AnchorTransform.fromFrameAnchor(anchor, flow.marks)
         val frame = flow.frame
@@ -85,23 +87,27 @@ object StageProfileBridge {
     /**
      * 用当前房间表面裁决 profile 能否恢复：
      * 已失效 / 表面缺失 → [RestoreOutcome.Pending]（失效 profile 由调用方
-     * 直接放弃，不重试）；basis 任一轴位移 >1 mm → [CalibrationError.ANCHOR_MOVED]；
-     * 恢复三点不被当前三角形覆盖 → [CalibrationError.POINTS_NOT_COVERED]；
-     * 全部通过 → [RestoreOutcome.Restored]。
+     * 直接放弃，不重试）；当前点 basis 无法还原轴契约 →
+     * [CalibrationError.POINTS_NOT_COVERED]；原始四点逐点漂移 >1 mm →
+     * [CalibrationError.ANCHOR_MOVED]；恢复三点不被当前三角形覆盖 →
+     * [CalibrationError.POINTS_NOT_COVERED]；全部通过 →
+     * [RestoreOutcome.Restored]（frame 由校正后的 worldMarks 经
+     * [PaperFrame.fromMarks] 重建）。
      */
     fun restore(profile: CalibrationProfile, surface: StageSurface?): RestoreOutcome {
         if (profile.isInvalidated) return RestoreOutcome.Pending
         if (surface == null) return RestoreOutcome.Pending
 
         val currentBasis = surface.basis
-        if (AnchorTransform.fromBasis(currentBasis) == null) {
-            return RestoreOutcome.Unavailable(CalibrationError.POINTS_NOT_COVERED)
-        }
+        // 点形式 basis 必须能还原为有限轴契约（size==4 且全有限）。
+        val transform = AnchorTransform.fromBasisPoints(currentBasis)
+            ?: return RestoreOutcome.Unavailable(CalibrationError.POINTS_NOT_COVERED)
+        // 漂移比较仍用原始四点 basisBaseline / currentBasis 逐点比较，
+        // 与 StagePlaneRoom.put 的 surfaceMoved 语义一致（点形式）。
         if (AnchorCodec.surfaceMoved(profile.basisBaseline, currentBasis)) {
             return RestoreOutcome.Unavailable(CalibrationError.ANCHOR_MOVED)
         }
 
-        val transform = AnchorTransform.fromBasis(currentBasis)!!
         val worldMarks = profile.localMarks.map { transform.toWorld(it) }
         if (worldMarks.size != 3 ||
             worldMarks.any { !AnchorCodec.coversPoint(it, surface.triangles) }

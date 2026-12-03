@@ -25,6 +25,8 @@ import io.github.boulea7.tracespace.core.CalibrationStep
 import io.github.boulea7.tracespace.core.Clock
 import io.github.boulea7.tracespace.core.Countdown
 import io.github.boulea7.tracespace.core.MarkInput
+import io.github.boulea7.tracespace.core.RecoveryMonitor
+import io.github.boulea7.tracespace.core.RecoveryPhase
 import io.github.boulea7.tracespace.core.SystemClock
 import io.github.boulea7.tracespace.core.TraceIntent
 import io.github.boulea7.tracespace.core.TraceSessionState
@@ -96,6 +98,28 @@ class TraceStageRuntime(
      */
     private var profileAnchorId: String? = null
 
+    /**
+     * 同会话头姿中断状态机的边沿记忆（SPEC §5.6）：仅在存在 frame 时由
+     * [RecoveryMonitor] 驱动；HEALTHY→RECOVERING / RECOVERING→HEALTHY 各派发
+     * 一次意图，POSE_LOST 走 [handlePoseLost]。重标 / 恢复 / close 时复位。
+     */
+    private var recoveryPhase: RecoveryPhase = RecoveryPhase.HEALTHY
+
+    /**
+     * 生命周期后台暂停标志（PaperStageContent 的 LifecycleObserver 驱动）：
+     * true 时 50 ms 轮询跳过倒计时 / 快照 / 恢复评估，runner 会话已取消并
+     * 按上游 finally 顺序释放 provider；flow.frame 与 profile 恢复态保留。
+     */
+    private var trackingPaused: Boolean = false
+
+    /**
+     * 当前 runner 会话的创建时刻（注入时钟）。新会话（首次进入 / 后台恢复 /
+     * 终态重试）在第一个头姿样本盖章前 `snapshot.lastPoseAtMs` 为 null，
+     * [evaluateRecovery] 用它作为启动窗口的时间基，避免重启瞬间被
+     * RecoveryMonitor 的 null→POSE_LOST 规则误判。
+     */
+    private var runnerSessionStartedAtMs: Long = 0L
+
     /** 在 Stage 组合的 scope 中启动跟踪循环与 UI 轮询；重复调用先清理。 */
     fun start(scope: CoroutineScope) {
         if (this.scope === scope && runner != null) return
@@ -127,6 +151,9 @@ class TraceStageRuntime(
         profileAnchorId = null
         profileRestorePhase = ProfileRestorePhase.WAITING
         profileRestoreDeadlineMs = 0L
+        recoveryPhase = RecoveryPhase.HEALTHY
+        trackingPaused = false
+        runnerSessionStartedAtMs = 0L
     }
 
     /** 倒计时按钮：空闲 → 启动 3 s；运行中 → 取消（对齐 B `onCount` 翻转）。 */
@@ -157,6 +184,12 @@ class TraceStageRuntime(
      */
     fun markCorner(nowMs: Long = clock.nowMillis()) {
         val currentRunner = runner ?: return
+        // 退出竞态守卫：LaunchActivity 系统返回回调会先同步派发 ExitStage
+        // （stageOpen=false，中途标定被 reducer 重置），而 closeStage() /
+        // 组合 onDispose → close() 是异步的；该窗口内 50 ms 轮询的倒计时
+        // 到点或队列中的按键 / 按钮取点必须全部短路，否则三点完成会落盘
+        // 新 profile 并把状态从 NO_REFERENCE 抬回 CALIBRATED。
+        if (!controller.value.stageOpen) return
         val snapshot = currentRunner.snapshot
         val aim = snapshot.aim
         val input = MarkInput(
@@ -180,10 +213,15 @@ class TraceStageRuntime(
 
         when (outcome) {
             is StageMarkOutcome.Advanced -> {
+                // 手动 / 按键立即取点被接受后，同步取消仍在跑的 3 s 倒计时，
+                // 否则到点会用当前准星再自动取一次下一角（倒计时自身到点路径
+                // 已先 cancel，这里对它是 no-op）。
+                cancelCountdown()
                 cancelFeedbackTimer()
                 onMarkAccepted?.invoke(false)
             }
             is StageMarkOutcome.Completed -> {
+                cancelCountdown()
                 cancelFeedbackTimer()
                 onMarkAccepted?.invoke(true)
             }
@@ -231,16 +269,49 @@ class TraceStageRuntime(
         publishSnapshot()
     }
 
-    /** 跟踪会话终态后的「重试」：重建 runner（新 HMD provider），保留已完成 frame。 */
+    /**
+     * 跟踪会话终态后的「重试」（Stage HUD 错误行按钮）或生命周期回到
+     * RESUMED 后的恢复：重建 runner（新 HMD / 平面会话），保留已完成 frame。
+     * 同时清掉 Controller 上跨表面（W1 桌面条 / W2 控制台横幅）残留的
+     * stageError——新会话健康后 publishSnapshot 不再上报终态，旧错误条不应
+     * 继续显示；若重试仍失败，publishSnapshot 会再次 reportStageError。
+     */
     fun restartTracking() {
         val activeScope = scope ?: return
         runner?.close()
         terminalReported = null
+        controller.dismissStageError()
         resetProfileRestore()
         val currentRunner = newRunner()
         runner = currentRunner
         currentRunner.start(activeScope)
         publishSnapshot()
+    }
+
+    /**
+     * 生命周期低于 RESUMED（Home / 系统遮罩导致 onPause/onStop，Stage 组合
+     * 仍存活）时暂停跟踪：取消当前 runner 会话 Job，使其 `collectRoom`
+     * finally 按上游顺序释放快照 Job → anchor 订阅 → head 监听 →
+     * `head.stop()` → `PlaneTrackingManager.stop()`（进程级
+     * planeProviderLock 保证与下次启动串行）。
+     *
+     * 与 B 的 `LaunchedEffect(active) { if (active) tracker.run() }` 对齐：
+     * 后台不占用平面 / 头姿传感器与轮询；但**不清空** flow.frame 与 profile
+     * 恢复态（10 s 宽限设计有意保留已完成纸面），轮询 tick 整体短路，
+     * 恢复状态机也不在后台误判 POSE_LOST。
+     */
+    fun pauseTracking() {
+        if (trackingPaused) return
+        trackingPaused = true
+        runner?.close()
+        publishSnapshot()
+    }
+
+    /** 生命周期回到 RESUMED：解除暂停并经 [restartTracking] 重建跟踪会话。 */
+    fun resumeTracking() {
+        if (!trackingPaused) return
+        trackingPaused = false
+        restartTracking()
     }
 
     /** StageScene ECS 失败回调：置 UI 态并上报 W1 错误条；组合层随即 closeStage。 */
@@ -255,6 +326,7 @@ class TraceStageRuntime(
     // ------------------------------------------------------------------
 
     private fun newRunner(): StageTrackingRunner {
+        runnerSessionStartedAtMs = clock.nowMillis()
         val (planes, head) = sourcesFactory()
         return StageTrackingRunner(
             planes = planes,
@@ -267,8 +339,12 @@ class TraceStageRuntime(
     private suspend fun pollLoop() = coroutineScope {
         while (isActive) {
             val nowMs = clock.nowMillis()
-            tickCountdown(nowMs)
-            publishSnapshot()
+            // 后台暂停期间不驱动倒计时 / 快照 / 恢复状态机（provider 已释放）。
+            if (!trackingPaused) {
+                tickCountdown(nowMs)
+                publishSnapshot()
+                evaluateRecovery(nowMs)
+            }
             delay(POLL_INTERVAL_MS)
         }
     }
@@ -304,16 +380,77 @@ class TraceStageRuntime(
      * 对齐上游 `TraceTracking.invalidate(id)` 的过滤——只有事件 anchor 属于
      * 当前标定 anchor（[CalibrationFlowState.anchorId]）或启动时待恢复
      * profile 的 anchor（[profileAnchorId]）才清空本机三点流程；房间内其他
-     * 平面锚点的事件与本纸无关。命中相关 anchor 时取消倒计时 / 反馈窗，
-     * 把当前 reference 的 profile 标记失效落盘（下次不自动恢复），并派发
-     * `CalibrationInvalid` 让 HUD 进入 INVALID 态提供重标。
+     * 平面锚点的事件与本纸无关。两个 id 都为 null（首次取点前、且当前参考
+     * 没有待恢复 profile 的主标定路径）时忽略全部严格失效事件：此时
+     * `StagePlaneRoom.put` 遇到空三角形也会发 AnchorRemoved，PICO 平面会话
+     * 早期的无关 REMOVED 不得把 HUD 打进 INVALID。命中相关 anchor 时取消
+     * 倒计时 / 反馈窗，把当前 reference 的 profile 标记失效落盘（下次不
+     * 自动恢复），并派发 `CalibrationInvalid` 让 HUD 进入 INVALID 态提供重标。
      * `PendingAimLost` 只清待取准星（runner 已清 snapshot.aim），不丢 marks。
      */
     private fun onTrackingEvent(event: StageTrackingEvent) {
+        // 退出竞态窗口（LaunchActivity 返回已派发 ExitStage、Stage 组合
+        // onDispose → close() 尚未执行）内的跟踪事件一律短路，避免失效意图
+        // 在 ExitStage 重置中途标定后又把控制器抬到 INVALID。
+        if (!controller.value.stageOpen) return
         val reason = CalibrationBridge.invalidationReason(event) ?: return
-        val relevantAnchorId = flow.anchorId ?: profileAnchorId
-        if (relevantAnchorId != null && event.anchorId != relevantAnchorId) return
+        val relevantAnchorId = flow.anchorId ?: profileAnchorId ?: return
+        if (event.anchorId != relevantAnchorId) return
         handleStrictInvalidation(reason)
+    }
+
+    /**
+     * 同会话头姿中断状态机（SPEC §5.6，规则在纯核心 [RecoveryMonitor]）：
+     * 仅在已完成标定（[CalibrationFlowState.frame] 非空）时评估，输入为
+     * runner 最近头姿盖章时间、当前时钟与两个 provider 的运行态。边沿驱动
+     * Controller 意图：HEALTHY→RECOVERING 派发 `CalibrationRecovering`
+     * （HUD/W1/W2 显示恢复文案并保留纸面）；RECOVERING→HEALTHY 派发
+     * `CalibrationRecovered` 回到 CALIBRATED；判定 POSE_LOST（中断 >10 s
+     * 或 provider 停止）走 [handlePoseLost]。无 frame 时状态机复位 HEALTHY，
+     * 标定中途的失效由平面事件 / 取点复检路径处理。
+     */
+    private fun evaluateRecovery(nowMs: Long) {
+        val currentRunner = runner ?: return
+        if (flow.frame == null) {
+            recoveryPhase = RecoveryPhase.HEALTHY
+            return
+        }
+        val snapshot = currentRunner.snapshot
+        // 新 runner 会话首个头姿样本到达前 lastPoseAtMs 为 null；以会话启动
+        // 时刻兜底，给启动窗口同样的新鲜度 / 宽限裁决（纯核心
+        // RecoveryMonitor 对 null 仍判 POSE_LOST，其边界由 TimingRulesTest 锁定）。
+        val lastPoseAtMs = snapshot.lastPoseAtMs ?: runnerSessionStartedAtMs
+        val phase = RecoveryMonitor.evaluate(
+            lastPoseAtMs = lastPoseAtMs,
+            nowMs = nowMs,
+            providerRunning = currentRunner.providersRunning,
+            hasFrame = true,
+        )
+        if (phase == recoveryPhase) return
+        recoveryPhase = phase
+        when (phase) {
+            RecoveryPhase.HEALTHY -> controller.dispatch(TraceIntent.CalibrationRecovered)
+            RecoveryPhase.RECOVERING -> controller.dispatch(TraceIntent.CalibrationRecovering)
+            RecoveryPhase.POSE_LOST -> handlePoseLost()
+        }
+    }
+
+    /**
+     * 头姿超时 / provider 停止的收尾：重置本机流程（frame 消失 → HUD 进入
+     * INVALID(POSE_LOST) 提供重标）、取消倒计时 / 反馈并同步 runner 上下文。
+     * 与 [handleStrictInvalidation] 不同，**不**调用 `markProfileInvalid`：
+     * 姿态中断不代表锚点移动 / 表面丢失，磁盘 profile 仍有效，下次进入 Stage
+     * 仍由 StageProfileBridge 的 basis / 覆盖校验裁决恢复。
+     */
+    private fun handlePoseLost() {
+        flow = CalibrationMachine().invalidateMidCalibration(CalibrationError.POSE_LOST)
+        countdown = countdown.cancel()
+        countdownSeconds = 0
+        cancelFeedbackTimer()
+        profileRestorePhase = ProfileRestorePhase.GAVE_UP
+        runner?.calibrationContext = calibrationContext()
+        controller.reportCalibrationInvalid(CalibrationError.POSE_LOST)
+        publishSnapshot()
     }
 
     /**
@@ -394,7 +531,11 @@ class TraceStageRuntime(
         )
         profileAnchorId = profile.anchorUuid
         profileRestorePhase = ProfileRestorePhase.RESTORED
+        recoveryPhase = RecoveryPhase.HEALTHY
         runner?.calibrationContext = calibrationContext()
+        // 恢复可能在倒计时运行期间完成（轮询裁决与倒计时并发）：取消倒计时，
+        // 避免 HUD 优先级句继续显示「N 秒后取点」并在到点时对已完成 flow 取点。
+        cancelCountdown()
         controller.dispatch(TraceIntent.CalibrationRestored(profile.adjustments))
         publishSnapshot()
     }
@@ -419,6 +560,7 @@ class TraceStageRuntime(
         countdown = countdown.cancel()
         countdownSeconds = 0
         cancelFeedbackTimer()
+        recoveryPhase = RecoveryPhase.HEALTHY
         // 显式重取 / 重标后旧 profile 闭环作废（重标确认已删 profile），
         // 不再尝试自动恢复。
         profileAnchorId = null

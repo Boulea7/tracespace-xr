@@ -125,9 +125,18 @@ fun TraceButton(
                 fontWeight = TraceTokens.StrongWeight,
                 color = palette.ink,
                 maxLines = 1,
-                modifier = if (contentDescription != null) {
-                    Modifier.semantics { this.contentDescription = contentDescription }
-                } else Modifier,
+                // weight 让文本只占图标 + 间距之后的剩余宽度；Ellipsis 保证
+                // 超长英文标签（如三按钮行）单行省略而不是被 Button 裁剪。
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .weight(1f)
+                    .then(
+                        if (contentDescription != null) {
+                            Modifier.semantics { this.contentDescription = contentDescription }
+                        } else {
+                            Modifier
+                        },
+                    ),
             )
         }
     }

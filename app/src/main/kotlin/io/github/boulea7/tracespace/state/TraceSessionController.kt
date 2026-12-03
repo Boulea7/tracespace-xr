@@ -220,6 +220,10 @@ class TraceSessionController {
         val item = value.references.firstOrNull { it.id == request.itemId }
         removeConfirm = null
         dispatch(TraceIntent.RemoveReference(request.itemId))
+        // 删除参考即清除其全部标定 profile（内存镜像 + profiles.json 原子落盘），
+        // 与 docs/PRIVACY.md「删除导入参考即清除应用内相关数据」一致；
+        // deleteProfile 对无记录为 no-op。
+        deleteProfile(request.itemId)
         if (item != null) container?.deleteReferenceFilesAsync(item)
     }
 
@@ -355,8 +359,21 @@ class TraceSessionController {
         recoveryKey = null
     }
 
+    /**
+     * Stage 打开成功后的标定开始信号（[TraceActions.launchStage]）。
+     *
+     * 对已打开状态幂等：W2 控制台常驻「进入 Stage」按钮 / W1·W2 错误条重试
+     * 在同一 Stage 已打开时会再次走到这里（`openStage` 对同 id 通常返回
+     * Allowed / 聚焦）。重放 `CalibrationStarted` 会产生与
+     * `RecalibrateConfirmed` 完全同形的 CALIBRATING/AIM_TL 状态，Stage
+     * runtime 的状态收集器会把它误判为重标信号并清空已恢复 / 已完成的
+     * 本机 flow。正常关闭路径（PaperStageContent.onDispose 与 LaunchActivity
+     * 返回回调）都会派发 `ExitStage` 把 [TraceSessionState.stageOpen] 置 false，
+     * 因此首次进入与两次进入之间不受本守卫影响。
+     */
     fun onStageOpened() {
         stageError = null
+        if (value.stageOpen) return
         dispatch(TraceIntent.CalibrationStarted)
     }
 

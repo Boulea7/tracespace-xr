@@ -45,11 +45,39 @@ object StoreScreenFixtures {
      * (「请将准星对准纸面或墙面的右上角。」), corner progress 1/3 with the
      * top-right guide dot active. Driven by the same intents the Stage
      * runtime bridges from [io.github.boulea7.tracespace.core.CalibrationMachine].
+     *
+     * The English variant renders the same AIM_TR frame in EN_US so the
+     * three-button HUD row (Retake corners / Console / Exit stage) is covered
+     * by the screenshot gate against label clipping / ellipsis.
      */
-    fun calibrationMidStepController(): TraceSessionController {
+    fun calibrationMidStepController(
+        locale: AppLanguage = AppLanguage.ZH_CN,
+    ): TraceSessionController {
         val controller = TraceSessionController()
+        if (locale == AppLanguage.EN_US) {
+            controller.dispatch(TraceIntent.SetLanguage(AppLanguage.EN_US))
+        }
         controller.dispatch(TraceIntent.CalibrationStarted)
         controller.dispatch(TraceIntent.CalibrationStepAdvanced(CalibrationStep.AIM_TR))
+        return controller
+    }
+
+    /**
+     * Completed calibration frame (status CALIBRATED, step DONE): the HUD
+     * shows the post-calibration action row (Recalibrate / Console / Exit
+     * stage) whose English labels previously overflowed the fixed 556 dp card.
+     * The English variant is the clipping-regression frame; the Chinese default
+     * documents the settled completed HUD.
+     */
+    fun calibratedController(
+        locale: AppLanguage = AppLanguage.ZH_CN,
+    ): TraceSessionController {
+        val controller = TraceSessionController()
+        if (locale == AppLanguage.EN_US) {
+            controller.dispatch(TraceIntent.SetLanguage(AppLanguage.EN_US))
+        }
+        controller.dispatch(TraceIntent.CalibrationStarted)
+        controller.dispatch(TraceIntent.CalibrationSucceeded)
         return controller
     }
 

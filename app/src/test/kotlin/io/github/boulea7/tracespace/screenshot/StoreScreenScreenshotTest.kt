@@ -50,6 +50,13 @@ import java.io.FileInputStream
  *                                live in StageScene (Spatial host, not rendered
  *                                on the JVM); this frame renders the exact
  *                                StageCalibrationContent card tree.
+ *   real-calibration-step-en.png  same AIM_TR middle step in EN_US: guards the
+ *                                three-button row (Retake corners / Console /
+ *                                Exit stage) against English label clipping.
+ *   real-calibrated-en.png        completed CALIBRATED HUD in EN_US with the
+ *                                post-calibration row (Recalibrate / Console /
+ *                                Exit stage), the row where the long English
+ *                                console label used to be clipped.
  *   real-console-adjusted-zh.png W2 console 620x720dp with opacity 72% /
  *                                scale 115% / rotation -12° and the top of
  *                                the adjustment card
@@ -93,6 +100,20 @@ class StoreScreenScreenshotTest {
     fun realCalibrationMidStepChinese() {
         val controller = StoreScreenFixtures.calibrationMidStepController()
         captureStorePng("real-calibration-step-zh.png") { StageCaptureHost(controller) }
+    }
+
+    @Test
+    @Config(qualifiers = StoreScreenFixtures.STAGE_QUALIFIERS, application = Application::class)
+    fun realCalibrationMidStepEnglish() {
+        val controller = StoreScreenFixtures.calibrationMidStepController(AppLanguage.EN_US)
+        captureStorePng("real-calibration-step-en.png") { StageCaptureHost(controller) }
+    }
+
+    @Test
+    @Config(qualifiers = StoreScreenFixtures.STAGE_QUALIFIERS, application = Application::class)
+    fun realCalibratedEnglish() {
+        val controller = StoreScreenFixtures.calibratedController(AppLanguage.EN_US)
+        captureStorePng("real-calibrated-en.png") { StageCaptureHost(controller) }
     }
 
     @Test

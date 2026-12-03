@@ -306,6 +306,13 @@ class TraceSessionController {
     fun reportCalibrationInvalid(reason: CalibrationError) =
         dispatch(TraceIntent.CalibrationInvalid(reason))
 
+    /**
+     * Stage runtime 上报单次取点被拒的短时反馈（1.8 s 窗）；[error] 为 null
+     * 表示反馈窗结束 / 新一次成功推进，HUD 回到步骤引导句。
+     */
+    fun reportCalibrationFeedback(error: CalibrationError?) =
+        dispatch(TraceIntent.CalibrationFeedback(error))
+
     // ------------------------------------------------------------------
     // 校准页 PNG 渲染 + 分享
     // ------------------------------------------------------------------

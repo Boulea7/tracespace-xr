@@ -106,8 +106,9 @@ object StoreScreenFixtures {
     //    (TraceApp WindowContainerSize).
     //  - The TracePaperStage is a Full-Space Immersion with no fixed panel
     //    size; the store frame uses the canonical 1120x820 dp framing and
-    //    renders the exact Stage HUD tree whose card is 556 dp max width
-    //    (TraceTokens.StageHudWidth) with the 120 dp reticle.
+    //    renders the exact Stage HUD card tree (StageCalibrationContent)
+    //    whose card is fixed 556 dp wide (TraceTokens.StageHudWidth); the
+    //    3D reticle / paper entities are hosted by StageScene on device.
     const val MAIN_QUALIFIERS = "w1120dp-h820dp-xhdpi"
     const val CONSOLE_QUALIFIERS = "w620dp-h720dp-xhdpi"
     const val STAGE_QUALIFIERS = "w1120dp-h820dp-xhdpi"

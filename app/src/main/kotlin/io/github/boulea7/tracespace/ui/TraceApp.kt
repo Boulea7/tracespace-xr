@@ -36,8 +36,9 @@ import io.github.boulea7.tracespace.ui.stage.PaperStageContent
  *    打开，反复开关幂等；与 W1 共享 [TraceSessionController.shared]，
  *    滑块 / 开关 / 语言 / 锁定实时同步。
  * 3. [Stage] id=[TraceSessionController.STAGE_ID]（`TracePaperStage`，
- *    `Immersion(0,0,100)`，Mixed）：S1 MR 标定舞台，当前承载开口准星与
- *    标定 HUD 外壳；三点跟踪 / 米制叠加运行时在后续步骤接入。
+ *    `Immersion(0,0,100)`，Mixed）：S1 MR 标定舞台，承载 TraceStageRuntime
+ *    跟踪编排、StageScene 的 3D 准星 / 米制参考图实体与相机锚定 HUD 卡片；
+ *    profile 保存 / 跨会话恢复在后续闭环步骤接入。
  *
  * 三个表面都包裹 PicoTheme、零 hover 震动配置与大字号 Density 覆盖。
  */
@@ -79,8 +80,10 @@ fun traceSpaceApp(scope: SpatialAppScope) = with(scope) {
 
     // S1 MR 临摹舞台（SPEC §6）：Full Space 彩色 Mixed 透视，id 与
     // TraceStageGateway.open 的 STAGE_ID 一致；网关经 navigator.openStage
-    // 打开本声明。Stage 内当前落地开口准星 + 标定 HUD 外壳；PlaneTracking /
-    // 三点取点 / 米制叠加运行时按 SPEC §5.4 接入（几何未验证不渲染叠加）。
+    // 打开本声明。Stage 内容 PaperStageContent 挂载 TraceStageRuntime +
+    // StageScene：PICO 平面 / 头姿跟踪驱动 3D 开口准星，三点取点经
+    // CalibrationMachine 与 TraceIntent 接入共享 Controller，标定成功后
+    // 按 PaperFrame 米制放置参考图实体（几何未验证不渲染叠加）。
     Stage(
         id = TraceSessionController.STAGE_ID,
         immersion = Immersion(0, 0, 100),

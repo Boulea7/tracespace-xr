@@ -1,35 +1,48 @@
 package io.github.boulea7.tracespace.ui.stage
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import com.pico.spatial.ui.platform.containers.LocalSpatialNavigator
+import io.github.boulea7.tracespace.core.AdjustmentLimits
 import io.github.boulea7.tracespace.core.CalibrationStatus
 import io.github.boulea7.tracespace.core.TraceIntent
+import io.github.boulea7.tracespace.spatial.stage.StageScene
+import io.github.boulea7.tracespace.spatial.stage.StageSceneArt
+import io.github.boulea7.tracespace.spatial.stage.StageTrackingPhase
+import io.github.boulea7.tracespace.spatial.stage.TraceStageGateway
+import io.github.boulea7.tracespace.spatial.stage.TraceStageRuntime
+import io.github.boulea7.tracespace.state.StageError
 import io.github.boulea7.tracespace.state.TraceSessionController
 import io.github.boulea7.tracespace.tokens.TraceTokens
 import io.github.boulea7.tracespace.tokens.traceGlassSurface
@@ -45,18 +58,21 @@ import io.github.boulea7.tracespace.ui.rememberTraceFeedback
 import kotlinx.coroutines.launch
 
 /**
- * S1 MR 临摹舞台的 Stage 内容外壳（SPEC §5.4 / §6）。
+ * S1 MR 临摹舞台的 Stage 内容外壳（SPEC §5.4 / §6 / §8，
+ * docs/RUNTIME_WIRING.md §2–§4）。
  *
- * 本步骤落地已验证的 Stage 声明形态（对齐 SPATIAL_API_NOTES §3.6 与
- * MIT 参考 `tracing-table/TracingApp.kt`）：彩色 Mixed 透视中的
- * 开口准星 + 相机锚定风格 HUD（556 dp 宽、最高 400 dp 可滚动），
- * HUD 状态全部来自共享 [TraceSessionController]（三点步骤 / 角点进度 /
- * 状态句），并提供「调整控制台」（按固定 id 打开 W2）与「退出舞台」。
+ * 本步骤把已接通的 PICO 跟踪适配层（[io.github.boulea7.tracespace.spatial.stage.StageTrackingRunner]）
+ * 经 [TraceStageRuntime] 接入：[StageScene] 以 B 的方式渲染头部 8 m 射线
+ * 3D 开口准星与按 `PaperFrame` 米制放置的参考图实体（法线抬 1 mm、
+ * 旋转保比例）；3 秒倒计时与 Space/Enter/按钮立即取点共用
+ * [TraceStageRuntime.markCorner] 唯一派发点，每次取点喂 `CalibrationMachine`
+ * 并翻译为 [TraceIntent] 驱动共享 [TraceSessionController]。HUD 失败 / 拒绝
+ * 文案全部复用 `TraceCopy` 的中英完整句（错误键由
+ * `TraceCopyCompletenessTest` 锁定）。
  *
- * 不变量：米制纸面叠加（AttachmentPanel + 参考位图）只在 Stage 跟踪
- * 运行时验证出有效 PaperFrame 后才渲染；跟踪 / 三点取点运行时接入前，
- * 这里**不渲染任何图层叠加**，避免把未验证几何投到真实表面。
- * Stage 组合销毁（系统返回 / 退出按钮 / 系统关闭）时同步 ExitStage。
+ * 不变量：米制纸面叠加只在机器构建出有效 frame 后由 Scene 渲染；
+ * Stage 组合销毁（系统返回 / 退出按钮 / 系统关闭）时同步 ExitStage 并
+ * 释放跟踪会话与 ECS 实体。
  */
 @Composable
 fun PaperStageContent(controller: TraceSessionController) {
@@ -64,41 +80,122 @@ fun PaperStageContent(controller: TraceSessionController) {
     val feedback = rememberTraceFeedback(controller)
     val actions = rememberTraceActions(controller, feedback)
     val scope = rememberCoroutineScope()
+    val runtime = remember { TraceStageGateway.newStageRuntime(controller) }
 
-    // Stage 组合销毁（系统返回 / 退出按钮 / 系统关闭）时同步 ExitStage。
-    DisposableEffect(Unit) {
-        onDispose { controller.dispatch(TraceIntent.ExitStage) }
+    val ui by runtime.ui.collectAsState()
+    val state by controller.state.collectAsState()
+    val reference = state.current
+    val paperBitmap = rememberStageReferenceBitmap(reference)
+
+    // Stage 组合销毁（系统返回 / 退出按钮 / 系统关闭）时释放运行时并 ExitStage。
+    DisposableEffect(runtime) {
+        runtime.onMarkAccepted = { feedback.commit() }
+        runtime.start(scope)
+        onDispose {
+            runtime.onMarkAccepted = null
+            runtime.close()
+            controller.dispatch(TraceIntent.ExitStage)
+        }
     }
 
-    StageCalibrationContent(
-        controller = controller,
-        onOpenConsole = {
-            feedback.select()
-            actions.openConsole()
-        },
-        onExit = {
-            feedback.close()
-            scope.launch { runCatching { navigator.closeStage() } }
-        },
-    )
+    // 场景 ECS 失败对齐上游：置失败态后关闭 Stage，W1 错误条可重试。
+    LaunchedEffect(ui.sceneFailed) {
+        if (ui.sceneFailed) {
+            runCatching { navigator.closeStage() }
+        }
+    }
+
+    val exitStage: () -> Unit = {
+        feedback.close()
+        scope.launch { runCatching { navigator.closeStage() } }
+    }
+    val openConsole: () -> Unit = {
+        feedback.select()
+        actions.openConsole()
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .stageKeyBindings(controller, runtime, exitStage),
+    ) {
+        StageScene(
+            art = StageSceneArt(
+                frame = ui.frame,
+                adjustments = state.adjustments,
+                bitmap = paperBitmap,
+                bundledId = reference?.takeIf { it.isBundled }?.id,
+            ),
+            aim = ui.aim,
+            reticleGuidesEnabled = state.settings.reticleEnabled,
+            onSceneFailure = runtime::onSceneFailure,
+            hud = {
+                StageCalibrationContent(
+                    controller = controller,
+                    onOpenConsole = openConsole,
+                    onExit = exitStage,
+                    hud = StageHudState(
+                        countdownSeconds = ui.countdownSeconds,
+                        countdownRunning = ui.countdownRunning,
+                        phase = ui.phase,
+                        terminalError = ui.terminalError,
+                        sceneFailed = ui.sceneFailed,
+                    ),
+                    onToggleCountdown = {
+                        feedback.commit()
+                        runtime.toggleCountdown()
+                    },
+                    onMarkNow = runtime::markCorner,
+                    onRetake = runtime::retakeCorners,
+                    onRecalibrate = runtime::requestRecalibrate,
+                    onRetryTracking = runtime::restartTracking,
+                )
+            },
+        )
+    }
 }
 
 /**
- * MR 舞台内的三点标定 HUD 精确内容树（开口准星 + 底部相机锚定风格玻璃
- * HUD 卡）。本组合不读取 `LocalSpatialNavigator` 等 Spatial SDK
- * CompositionLocal，JVM 截图测试可直接以真实标定状态（如 AIM_TR 中间
- * 步骤）渲染；动作回调在测试中传空 lambda，生产调用点
- * [PaperStageContent] 接入真实 navigator / 反馈，行为不变。
+ * Stage HUD 卡片的运行时派生状态（不进 Controller：倒计时 / 跟踪阶段 /
+ * 场景与跟踪终态是 Stage 本地编排态；标定步骤与反馈仍在共享状态）。
+ * 默认 [phase] 为 [StageTrackingPhase.TRACKING]，使 JVM 截图测试在
+ * 无运行时时渲染真实的 AIM_TR 引导句。
+ */
+internal data class StageHudState(
+    val countdownSeconds: Int = 0,
+    val countdownRunning: Boolean = false,
+    val phase: StageTrackingPhase = StageTrackingPhase.TRACKING,
+    val terminalError: StageError? = null,
+    val sceneFailed: Boolean = false,
+)
+
+/**
+ * MR 舞台内的三点标定 HUD 卡片树（相机锚定 Controls AttachmentPanel 的
+ * 内容；556 dp 宽、最高 400 dp 滚动，对齐上游 `TraceHud` 尺寸与
+ * `TraceTokens.StageHudWidth/MaxHeight`）。本组合不读取
+ * `LocalSpatialNavigator` 等 Spatial SDK CompositionLocal，JVM 截图测试
+ * 可直接以真实标定状态（如 AIM_TR 中间步骤）渲染；动作回调在测试中传
+ * 空 lambda / 默认 no-op，生产调用点 [PaperStageContent] 接入运行时。
+ *
+ * 签名 `(controller, onOpenConsole, onExit)` 保持不变以兼容
+ * `StoreScreenScreenshotTest`；其余参数均有默认值。
  */
 @Composable
 internal fun StageCalibrationContent(
     controller: TraceSessionController,
     onOpenConsole: () -> Unit,
     onExit: () -> Unit,
+    hud: StageHudState = StageHudState(),
+    onToggleCountdown: () -> Unit = {},
+    onMarkNow: () -> Unit = {},
+    onRetake: () -> Unit = {},
+    onRecalibrate: () -> Unit = {},
+    onRetryTracking: () -> Unit = {},
 ) {
     val state by controller.state.collectAsState()
     val copy = controller.copy
     val opaque = state.settings.reduceTransparency
+    val locked = state.adjustments.locked
 
     val cornerIndex = when (state.calibrationStatus) {
         CalibrationStatus.CALIBRATED, CalibrationStatus.RESTORED -> 3
@@ -119,130 +216,276 @@ internal fun StageCalibrationContent(
         CalibrationStatus.NO_REFERENCE -> TraceTone.SECONDARY
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        // 开口双色准星（品牌 Jade + 暖白衬线，保证在透视背景上可读）。
-        StageReticle(
-            modifier = Modifier
-                .align(Alignment.Center)
-                // HUD 准星的屏幕绘制尺寸；3D 中 0.12 m 准星面板由后续
-                // AttachmentPanel 运行时按 ReticlePanelMeters 放置。
-                .size(120.dp),
-        )
+    // 状态句优先级：单次取点拒绝反馈（1.8 s 窗）> 场景失败 > 跟踪终态 >
+    // 倒计时读数 > 平面 / 头姿启动阶段提示 > 标定步骤引导句。全部走 TraceCopy。
+    val feedbackError = state.calibFeedback
+    val statusText = when {
+        feedbackError != null -> copy.status(feedbackError.key)
+        hud.sceneFailed -> copy.stageSceneFailed
+        hud.terminalError != null -> when (hud.terminalError) {
+            StageError.NEED_PERMISSION -> copy.stageNeedPermission
+            StageError.NO_TRACKING -> copy.stageNoTracking
+            StageError.UNAVAILABLE -> copy.stageUnavailable
+        }
+        hud.countdownRunning -> copy.countdown(hud.countdownSeconds.coerceIn(1, 3))
+        state.calibrationStatus == CalibrationStatus.CALIBRATING &&
+            (hud.phase == StageTrackingPhase.STARTING || hud.phase == StageTrackingPhase.WAIT_PLANES) ->
+            copy.stageWaitPlanes
+        state.calibrationStatus == CalibrationStatus.CALIBRATING &&
+            hud.phase == StageTrackingPhase.WAIT_HEAD -> copy.stageWaitHead
+        else -> copy.status(state.statusKey, state.statusArg)
+    }
+    val statusColor = when {
+        feedbackError != null ||
+            state.calibrationStatus == CalibrationStatus.INVALID ||
+            hud.terminalError != null ||
+            hud.sceneFailed -> TraceTokens.Danger
+        else -> TraceTokens.TextPrimary
+    }
 
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 32.dp)
-                .widthIn(max = TraceTokens.StageHudWidth)
-                .heightIn(max = TraceTokens.StageHudMaxHeight)
-                .traceGlassSurface(
-                    shape = RoundedCornerShape(TraceTokens.RadiusWindow),
-                    fill = TraceTokens.GlassWindowStrong,
-                    opaque = opaque,
-                )
-                .padding(TraceTokens.CardPadding)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(TraceTokens.Space16),
+    Column(
+        modifier = Modifier
+            .width(TraceTokens.StageHudWidth)
+            .heightIn(max = TraceTokens.StageHudMaxHeight)
+            .traceGlassSurface(
+                shape = RoundedCornerShape(TraceTokens.RadiusWindow),
+                fill = TraceTokens.GlassWindowStrong,
+                opaque = opaque,
+            )
+            .padding(TraceTokens.CardPadding)
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(TraceTokens.Space16),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(TraceTokens.Space12),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(TraceTokens.Space12),
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    TraceSectionTitle(text = copy.stageHudTitle)
-                    TraceMeta(text = copy.stageHudSubtitle)
-                }
-                TraceIconButton(
-                    icon = TraceIcons.Close,
-                    contentDescription = copy.stageExit,
-                    onClick = onExit,
-                    tone = TraceTone.SECONDARY,
-                )
+            Column(modifier = Modifier.weight(1f)) {
+                TraceSectionTitle(text = copy.stageHudTitle)
+                TraceMeta(text = copy.stageHudSubtitle)
             }
+            TraceIconButton(
+                icon = TraceIcons.Close,
+                contentDescription = copy.stageExit,
+                onClick = onExit,
+                tone = TraceTone.SECONDARY,
+            )
+        }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(TraceTokens.Space12),
-            ) {
-                TraceBadge(text = statusLabel, tone = statusTone)
-                TraceMeta(
-                    text = copy.cornerProgress(cornerIndex),
-                    color = TraceTokens.TextMuted,
-                    // weight(1f) 让 Text 占满徽标右侧剩余宽度；End 对齐把
-                    // 「角点 n/3」固定到卡片右缘，与 W2 状态卡 SpaceBetween
-                    // 的对齐语言一致（评审 Finding：进度文字紧贴徽标、右半空白）。
-                    textAlign = TextAlign.End,
-                    modifier = Modifier.weight(1f),
-                )
-            }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(TraceTokens.Space12),
+        ) {
+            TraceBadge(text = statusLabel, tone = statusTone)
             TraceMeta(
-                text = copy.status(state.statusKey, state.statusArg),
-                color = TraceTokens.TextPrimary,
-                fontWeight = FontWeight.Medium,
+                text = copy.cornerProgress(cornerIndex),
+                color = TraceTokens.TextMuted,
+                textAlign = TextAlign.End,
+                modifier = Modifier.weight(1f),
             )
+        }
+        TraceMeta(
+            text = statusText,
+            color = statusColor,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(TraceTokens.GapMin),
-            ) {
-                TraceButton(
-                    text = copy.stageOpenConsole,
-                    onClick = onOpenConsole,
-                    tone = TraceTone.FROST,
-                    leadingIcon = TraceIcons.Console,
-                    contentDescription = copy.openConsole,
-                    modifier = Modifier.weight(1f).height(TraceTokens.ButtonMinHeight),
-                )
-                TraceButton(
-                    text = copy.stageExit,
-                    onClick = onExit,
-                    tone = TraceTone.SECONDARY,
-                    leadingIcon = TraceIcons.Close,
-                    contentDescription = copy.stageExit,
-                    modifier = Modifier.weight(1f).height(TraceTokens.ButtonMinHeight),
-                )
+        when {
+            hud.sceneFailed -> {
+                StageHudActionRow {
+                    TraceButton(
+                        text = copy.stageExit,
+                        onClick = onExit,
+                        tone = TraceTone.SECONDARY,
+                        leadingIcon = TraceIcons.Close,
+                        contentDescription = copy.stageExit,
+                        modifier = Modifier.weight(1f).height(TraceTokens.ButtonMinHeight),
+                    )
+                }
+            }
+
+            hud.terminalError != null -> {
+                StageHudActionRow {
+                    TraceButton(
+                        text = copy.retry,
+                        onClick = onRetryTracking,
+                        tone = TraceTone.PRIMARY,
+                        leadingIcon = TraceIcons.Refresh,
+                        contentDescription = copy.retry,
+                        modifier = Modifier.weight(1f).height(TraceTokens.ButtonMinHeight),
+                    )
+                    TraceButton(
+                        text = copy.stageExit,
+                        onClick = onExit,
+                        tone = TraceTone.SECONDARY,
+                        leadingIcon = TraceIcons.Close,
+                        contentDescription = copy.stageExit,
+                        modifier = Modifier.weight(1f).height(TraceTokens.ButtonMinHeight),
+                    )
+                }
+            }
+
+            state.calibrationStatus == CalibrationStatus.CALIBRATING -> {
+                StageHudActionRow {
+                    TraceButton(
+                        text = if (hud.countdownRunning) {
+                            copy.status(io.github.boulea7.tracespace.core.TraceStatusKey.CALIB_CANCEL_COUNTDOWN)
+                        } else {
+                            copy.stageMarkCountdown
+                        },
+                        onClick = onToggleCountdown,
+                        tone = TraceTone.PRIMARY,
+                        leadingIcon = TraceIcons.FrameCorners,
+                        contentDescription = copy.stageMarkCountdown,
+                        modifier = Modifier.weight(1f).height(TraceTokens.ButtonMinHeight),
+                    )
+                    TraceButton(
+                        text = copy.stageMarkNow,
+                        onClick = onMarkNow,
+                        tone = TraceTone.FROST,
+                        leadingIcon = TraceIcons.FrameCorners,
+                        contentDescription = copy.stageMarkNow,
+                        modifier = Modifier.weight(1f).height(TraceTokens.ButtonMinHeight),
+                    )
+                }
+                StageHudActionRow {
+                    if (cornerIndex > 0) {
+                        TraceButton(
+                            text = copy.stageRetakeCorners,
+                            onClick = onRetake,
+                            enabled = !locked,
+                            tone = TraceTone.SECONDARY,
+                            leadingIcon = TraceIcons.Refresh,
+                            contentDescription = copy.stageRetakeCorners,
+                            modifier = Modifier.weight(1f).height(TraceTokens.ButtonMinHeight),
+                        )
+                    }
+                    TraceButton(
+                        text = copy.stageOpenConsole,
+                        onClick = onOpenConsole,
+                        tone = TraceTone.FROST,
+                        leadingIcon = TraceIcons.Console,
+                        contentDescription = copy.openConsole,
+                        modifier = Modifier.weight(1f).height(TraceTokens.ButtonMinHeight),
+                    )
+                    TraceButton(
+                        text = copy.stageExit,
+                        onClick = onExit,
+                        tone = TraceTone.SECONDARY,
+                        leadingIcon = TraceIcons.Close,
+                        contentDescription = copy.stageExit,
+                        modifier = Modifier.weight(1f).height(TraceTokens.ButtonMinHeight),
+                    )
+                }
+                TraceMeta(text = copy.stageMarkHint, color = TraceTokens.TextMuted)
+            }
+
+            else -> {
+                // CALIBRATED / RESTORED / INVALID / NO_REFERENCE：纸面已由
+                // StageScene 按 frame 渲染；HUD 提供重标 / 控制台 / 退出。
+                StageHudActionRow {
+                    TraceButton(
+                        text = copy.recalibrate,
+                        onClick = onRecalibrate,
+                        enabled = !locked,
+                        tone = if (state.calibrationStatus == CalibrationStatus.INVALID) {
+                            TraceTone.PRIMARY
+                        } else {
+                            TraceTone.FROST
+                        },
+                        leadingIcon = TraceIcons.Refresh,
+                        contentDescription = copy.recalibrate,
+                        modifier = Modifier.weight(1f).height(TraceTokens.ButtonMinHeight),
+                    )
+                    TraceButton(
+                        text = copy.stageOpenConsole,
+                        onClick = onOpenConsole,
+                        tone = TraceTone.FROST,
+                        leadingIcon = TraceIcons.Console,
+                        contentDescription = copy.openConsole,
+                        modifier = Modifier.weight(1f).height(TraceTokens.ButtonMinHeight),
+                    )
+                    TraceButton(
+                        text = copy.stageExit,
+                        onClick = onExit,
+                        tone = TraceTone.SECONDARY,
+                        leadingIcon = TraceIcons.Close,
+                        contentDescription = copy.stageExit,
+                        modifier = Modifier.weight(1f).height(TraceTokens.ButtonMinHeight),
+                    )
+                }
+                TraceMeta(text = copy.keyboardHint, color = TraceTokens.TextMuted)
             }
         }
     }
 }
 
-/** 开口准星：四段直角刻线（不画中心实心点），Jade 主线 + 暖白外衬。 */
+/** HUD 按钮行：等间距、可横向滚动由外层卡片纵向滚动兜底（按钮文本单行省略）。 */
 @Composable
-private fun StageReticle(modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier) {
-        val cx = size.width / 2f
-        val cy = size.height / 2f
-        val outer = size.minDimension * 0.42f
-        val inner = size.minDimension * 0.26f
-        val stroke = size.minDimension * 0.045f
-        val cap = StrokeCap.Round
-        // 暖白衬线（透视复杂背景上的对比层）。
-        val halo = TraceTokens.Paper2
-        val ticks = listOf(
-            ReticleTick(cx - outer, cy, cx - inner, cy), // 左
-            ReticleTick(cx + inner, cy, cx + outer, cy), // 右
-            ReticleTick(cx, cy - outer, cx, cy - inner), // 上
-            ReticleTick(cx, cy + inner, cx, cy + outer), // 下
-        )
-        ticks.forEach { tick ->
-            drawLine(
-                halo,
-                Offset(tick.x1, tick.y1),
-                Offset(tick.x2, tick.y2),
-                strokeWidth = stroke * 2.1f,
-                cap = cap,
-            )
-            drawLine(
-                TraceTokens.Jade,
-                Offset(tick.x1, tick.y1),
-                Offset(tick.x2, tick.y2),
-                strokeWidth = stroke,
-                cap = cap,
-            )
-        }
-    }
+private fun StageHudActionRow(content: @Composable RowScope.() -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(TraceTokens.GapMin),
+        verticalAlignment = Alignment.CenterVertically,
+        content = content,
+    )
 }
 
-private data class ReticleTick(val x1: Float, val y1: Float, val x2: Float, val y2: Float)
+/**
+ * Stage 键盘等价通道（SPEC §8 等价表）：Space/Enter 立即取点（忽略长按
+ * 重复）；H 隐藏 / 显示参考图；L 锁定 / 解锁；R 重标（锁定时拒绝）；
+ * Esc 退出 Stage；←/→ 旋转 1°（Shift ±5°，走 Controller 锁定守卫）。
+ * 预览阶段消费事件，避免触发 HUD 焦点按钮的默认点击。
+ */
+private fun Modifier.stageKeyBindings(
+    controller: TraceSessionController,
+    runtime: TraceStageRuntime,
+    onExit: () -> Unit,
+): Modifier = this.onPreviewKeyEvent { event ->
+    if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+    val native = event.nativeKeyEvent
+    when (event.key) {
+        Key.Spacebar, Key.Enter -> {
+            if (native.repeatCount == 0) runtime.markCorner()
+            true
+        }
+        Key.H -> {
+            controller.setVisible(!controller.value.adjustments.visible)
+            true
+        }
+        Key.L -> {
+            controller.setLocked(!controller.value.adjustments.locked)
+            true
+        }
+        Key.R -> {
+            if (!controller.value.adjustments.locked) runtime.requestRecalibrate()
+            true
+        }
+        Key.Escape -> {
+            onExit()
+            true
+        }
+        Key.DirectionLeft -> {
+            val delta = if (native.isShiftPressed) {
+                -AdjustmentLimits.ROTATION_SHIFT_STEP_DEG
+            } else {
+                -AdjustmentLimits.ROTATION_STEP_DEG
+            }
+            controller.rotateBy(delta)
+            true
+        }
+        Key.DirectionRight -> {
+            val delta = if (native.isShiftPressed) {
+                AdjustmentLimits.ROTATION_SHIFT_STEP_DEG
+            } else {
+                AdjustmentLimits.ROTATION_STEP_DEG
+            }
+            controller.rotateBy(delta)
+            true
+        }
+        else -> false
+    }
+}

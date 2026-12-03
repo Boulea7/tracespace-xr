@@ -4,12 +4,15 @@ import android.app.Application
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.boulea7.tracespace.core.AppLanguage
 import io.github.boulea7.tracespace.state.TraceSessionController
@@ -39,9 +42,14 @@ import java.io.FileInputStream
  *                                ginkgo selected, current-reference dock +
  *                                bottom status pill
  *   real-library-en.png          same W1 window in English locale
- *   real-calibration-step-zh.png TracePaperStage HUD at the middle step of
+ *   real-calibration-step-zh.png TracePaperStage HUD card at the middle step of
  *                                the three-point flow (AIM_TR / top-right,
- *                                角点 1/3, CALIBRATING) with the open reticle
+ *                                角点 1/3, CALIBRATING) with the countdown /
+ *                                mark-now / retake actions and the bilingual
+ *                                mark hint. The 3D reticle and paper entities
+ *                                live in StageScene (Spatial host, not rendered
+ *                                on the JVM); this frame renders the exact
+ *                                StageCalibrationContent card tree.
  *   real-console-adjusted-zh.png W2 console 620x720dp with opacity 72% /
  *                                scale 115% / rotation -12° and the top of
  *                                the adjustment card
@@ -184,16 +192,26 @@ class StoreScreenScreenshotTest {
         }
     }
 
-    /** Host for the Full-Space Stage HUD composition (reticle + bottom card). */
+    /** Host for the Full-Space Stage HUD card (the Controls AttachmentPanel tree). */
     @Composable
     private fun StageCaptureHost(controller: TraceSessionController) {
         Box(modifier = Modifier.fillMaxSize()) {
             StoreBackdrop(modifier = Modifier.fillMaxSize())
-            StageCalibrationContent(
-                controller = controller,
-                onOpenConsole = { },
-                onExit = { },
-            )
+            // StageCalibrationContent is the 556 dp HUD card itself (the 3D
+            // reticle / paper entities live in StageScene, which needs the
+            // Spatial host and is not rendered on the JVM). Frame it at the
+            // bottom center like the camera-anchored Controls panel.
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 32.dp),
+            ) {
+                StageCalibrationContent(
+                    controller = controller,
+                    onOpenConsole = { },
+                    onExit = { },
+                )
+            }
         }
     }
 

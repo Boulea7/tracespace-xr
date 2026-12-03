@@ -342,6 +342,15 @@ data class TraceSessionState(
     val calibrationStatus: CalibrationStatus = CalibrationStatus.NO_REFERENCE,
     val calibrationStep: CalibrationStep = CalibrationStep.AIM_TL,
     val invalidReason: CalibrationError? = null,
+    /**
+     * 单次取点被 [CalibrationMachine] 拒绝时的短时反馈原因（对齐参考内核
+     * `TraceTracking.showFeedback` 的 1.8 s 反馈窗）。与 [invalidReason] 不同：
+     * 它不改变标定总状态 / 步骤，已取 marks 保留；Stage runtime 到时派发
+     * `CalibrationFeedback(null)` 清除。[calibFeedbackSeq] 自增以保证同一错误
+     * 连续出现时 HUD 反馈区重新触发。
+     */
+    val calibFeedback: CalibrationError? = null,
+    val calibFeedbackSeq: Long = 0L,
     /** 当前状态文案键（[TraceStatusKey]），可配合 [statusArg]（角点序号 0..2）。 */
     val statusKey: String? = TraceStatusKey.READY,
     val statusArg: Int? = null,

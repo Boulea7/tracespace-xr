@@ -45,6 +45,11 @@ sealed interface TraceIntent {
     object CalibrationStarted : TraceIntent
     /** 三点流程步骤推进（由 [CalibrationMachine] 结果桥接）。 */
     data class CalibrationStepAdvanced(val step: CalibrationStep) : TraceIntent
+    /**
+     * 单次取点被拒的短时反馈（[error] 非空）或反馈窗结束清除（null）。
+     * 只写反馈字段，不改变标定状态 / 步骤 / marks。
+     */
+    data class CalibrationFeedback(val error: CalibrationError?) : TraceIntent
     /** 三点完成、frame 构建成功、profile 已保存。 */
     object CalibrationSucceeded : TraceIntent
     /** 头姿中断进入 RECOVERING（frame 保留）。 */
@@ -155,12 +160,19 @@ object TraceSessionReducer {
             calibrationStatus = CalibrationStatus.CALIBRATING,
             calibrationStep = CalibrationStep.AIM_TL,
             invalidReason = null,
+            calibFeedback = null,
             statusKey = CalibrationStep.AIM_TL.guideKey,
             statusArg = CalibrationStep.AIM_TL.cornerIndex,
         )
 
+        is TraceIntent.CalibrationFeedback -> state.copy(
+            calibFeedback = intent.error,
+            calibFeedbackSeq = state.calibFeedbackSeq + 1L,
+        )
+
         is TraceIntent.CalibrationStepAdvanced -> state.copy(
             calibrationStep = intent.step,
+            calibFeedback = null,
             statusKey = intent.step.guideKey,
             statusArg = intent.step.cornerIndex,
         )
@@ -169,6 +181,7 @@ object TraceSessionReducer {
             calibrationStatus = CalibrationStatus.CALIBRATED,
             calibrationStep = CalibrationStep.DONE,
             invalidReason = null,
+            calibFeedback = null,
             statusKey = TraceStatusKey.CALIB_DONE,
             statusArg = null,
         )
@@ -200,6 +213,7 @@ object TraceSessionReducer {
         is TraceIntent.CalibrationInvalid -> state.copy(
             calibrationStatus = CalibrationStatus.INVALID,
             invalidReason = intent.reason,
+            calibFeedback = null,
             statusKey = intent.reason.key,
             statusArg = null,
         )
@@ -208,6 +222,7 @@ object TraceSessionReducer {
             calibrationStatus = CalibrationStatus.RESTORED,
             calibrationStep = CalibrationStep.DONE,
             invalidReason = null,
+            calibFeedback = null,
             statusKey = TraceStatusKey.RESTORED,
             statusArg = null,
         )
@@ -220,6 +235,7 @@ object TraceSessionReducer {
                     calibrationStatus = CalibrationStatus.CALIBRATING,
                     calibrationStep = CalibrationStep.AIM_TL,
                     invalidReason = null,
+                    calibFeedback = null,
                     statusKey = CalibrationStep.AIM_TL.guideKey,
                     statusArg = CalibrationStep.AIM_TL.cornerIndex,
                 )
@@ -233,6 +249,7 @@ object TraceSessionReducer {
                 calibrationStatus = if (midCalibration) CalibrationStatus.NO_REFERENCE else state.calibrationStatus,
                 calibrationStep = if (midCalibration) CalibrationStep.AIM_TL else state.calibrationStep,
                 invalidReason = if (midCalibration) null else state.invalidReason,
+                calibFeedback = null,
                 statusKey = if (midCalibration) TraceStatusKey.READY else state.statusKey,
                 statusArg = if (midCalibration) null else state.statusArg,
             )

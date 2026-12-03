@@ -154,6 +154,20 @@ class TraceCopy internal constructor(
     val stageHudSubtitle: String get() = this[TraceCopyKeys.STAGE_HUD_SUBTITLE]
     val stageExit: String get() = this[TraceCopyKeys.STAGE_EXIT]
     val stageOpenConsole: String get() = this[TraceCopyKeys.STAGE_OPEN_CONSOLE]
+    /** 倒计时主按钮：空闲态启动 3 s 取点倒计时。 */
+    val stageMarkCountdown: String get() = this[TraceCopyKeys.STAGE_MARK_COUNTDOWN]
+    /** 立即取点按钮（Space/Enter / 扳机等价路径的屏幕入口）。 */
+    val stageMarkNow: String get() = this[TraceCopyKeys.STAGE_MARK_NOW]
+    /** 标定中途清空已取角点、回到第 1 点。 */
+    val stageRetakeCorners: String get() = this[TraceCopyKeys.STAGE_RETAKE_CORNERS]
+    /** 平面跟踪启动 / 等待环境平面阶段的状态句。 */
+    val stageWaitPlanes: String get() = this[TraceCopyKeys.STAGE_WAIT_PLANES]
+    /** 平面就绪但头部姿态缺失 / 过期阶段的状态句。 */
+    val stageWaitHead: String get() = this[TraceCopyKeys.STAGE_WAIT_HEAD]
+    /** SpatialView / ECS 场景初始化或帧更新失败。 */
+    val stageSceneFailed: String get() = this[TraceCopyKeys.STAGE_SCENE_FAILED]
+    /** HUD 常驻的取点路径提示（倒计时 / 空格 / Enter）。 */
+    val stageMarkHint: String get() = this[TraceCopyKeys.STAGE_MARK_HINT]
 
     // ---- W2 控制台 ----
     val calStatusTitle: String get() = this[TraceCopyKeys.CAL_STATUS_TITLE]
@@ -452,6 +466,13 @@ object TraceCopyKeys {
     const val STAGE_HUD_SUBTITLE = "stage_hud_subtitle"
     const val STAGE_EXIT = "stage_exit"
     const val STAGE_OPEN_CONSOLE = "stage_open_console"
+    const val STAGE_MARK_COUNTDOWN = "stage_mark_countdown"
+    const val STAGE_MARK_NOW = "stage_mark_now"
+    const val STAGE_RETAKE_CORNERS = "stage_retake_corners"
+    const val STAGE_WAIT_PLANES = "stage_wait_planes"
+    const val STAGE_WAIT_HEAD = "stage_wait_head"
+    const val STAGE_SCENE_FAILED = "stage_scene_failed"
+    const val STAGE_MARK_HINT = "stage_mark_hint"
     const val CAL_STATUS_TITLE = "cal_status_title"
     const val STATUS_NO_REFERENCE = "status_no_reference"
     const val STATUS_LOCKED_SHORT = "status_locked_short"
@@ -517,6 +538,8 @@ object TraceCopyKeys {
         ABOUT_ART_BODY, ABOUT_OFFLINE, ABOUT_OFFLINE_BODY, VERSION_NAME,
         PRIVACY_ENTRY, PRIVACY_TITLE, PRIVACY_BODY,
         STAGE_HUD_TITLE, STAGE_HUD_SUBTITLE, STAGE_EXIT, STAGE_OPEN_CONSOLE,
+        STAGE_MARK_COUNTDOWN, STAGE_MARK_NOW, STAGE_RETAKE_CORNERS,
+        STAGE_WAIT_PLANES, STAGE_WAIT_HEAD, STAGE_SCENE_FAILED, STAGE_MARK_HINT,
         CAL_STATUS_TITLE, STATUS_NO_REFERENCE, STATUS_LOCKED_SHORT, STATUS_CALIBRATING, STATUS_CALIBRATED,
         STATUS_RECOVERING, STATUS_INVALID, STATUS_RESTORED,
         ENTER_STAGE, ENTER_STAGE_DESC, RECALIBRATE, RECALIBRATE_ARMED, RECALIBRATE_DESC,
@@ -658,6 +681,13 @@ object TraceI18n {
         TraceCopyKeys.STAGE_HUD_SUBTITLE to "缓慢环顾，让头显识别纸面或墙面；按引导把准星对准三个 L 角。",
         TraceCopyKeys.STAGE_EXIT to "退出舞台",
         TraceCopyKeys.STAGE_OPEN_CONSOLE to "调整控制台",
+        TraceCopyKeys.STAGE_MARK_COUNTDOWN to "倒计时取点",
+        TraceCopyKeys.STAGE_MARK_NOW to "立即取点",
+        TraceCopyKeys.STAGE_RETAKE_CORNERS to "重新取点",
+        TraceCopyKeys.STAGE_WAIT_PLANES to "正在启动平面跟踪，请缓慢环顾，让头显识别纸面或墙面。",
+        TraceCopyKeys.STAGE_WAIT_HEAD to "正在等待头部跟踪，请保持头部稳定。",
+        TraceCopyKeys.STAGE_SCENE_FAILED to "绘图表面无法显示，请退出后重新打开。",
+        TraceCopyKeys.STAGE_MARK_HINT to "对准角点后按空格 / Enter 立即取点，或启动 3 秒倒计时；H/L/R/Esc 为隐藏 / 锁定 / 重标 / 退出。",
         TraceCopyKeys.CAL_STATUS_TITLE to "标定状态",
         TraceCopyKeys.STATUS_NO_REFERENCE to "待标定",
         TraceCopyKeys.STATUS_LOCKED_SHORT to "参考图已锁定",
@@ -819,6 +849,13 @@ object TraceI18n {
         TraceCopyKeys.STAGE_HUD_SUBTITLE to "Look around slowly so the headset recognizes the paper or wall; follow the guide and aim the reticle at the three L corners.",
         TraceCopyKeys.STAGE_EXIT to "Exit stage",
         TraceCopyKeys.STAGE_OPEN_CONSOLE to "Adjustment console",
+        TraceCopyKeys.STAGE_MARK_COUNTDOWN to "Countdown mark",
+        TraceCopyKeys.STAGE_MARK_NOW to "Mark now",
+        TraceCopyKeys.STAGE_RETAKE_CORNERS to "Retake corners",
+        TraceCopyKeys.STAGE_WAIT_PLANES to "Starting plane tracking; look around slowly so the headset can recognize the paper or wall.",
+        TraceCopyKeys.STAGE_WAIT_HEAD to "Waiting for head tracking; hold your head steady.",
+        TraceCopyKeys.STAGE_SCENE_FAILED to "The drawing surface could not be displayed; exit and reopen.",
+        TraceCopyKeys.STAGE_MARK_HINT to "Aim at a corner and press Space / Enter to mark now, or start the 3-second countdown; H/L/R/Esc hide / lock / recalibrate / exit.",
         TraceCopyKeys.CAL_STATUS_TITLE to "Calibration status",
         TraceCopyKeys.STATUS_NO_REFERENCE to "Not calibrated yet",
         TraceCopyKeys.STATUS_LOCKED_SHORT to "Reference locked",

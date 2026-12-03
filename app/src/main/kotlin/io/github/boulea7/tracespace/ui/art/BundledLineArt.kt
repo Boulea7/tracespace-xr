@@ -46,7 +46,7 @@ fun BundledArt(
         // viewport coordinates that would shift every motif bottom-right and
         // clip it at the canvas edge (caught by the JVM store renders).
         scale(scale, scale, pivot = Offset.Zero) {
-            drawArt(id, tint, STROKE)
+            drawBundledArt(id, tint, STROKE)
         }
     }
 }
@@ -70,7 +70,13 @@ fun BundledArtThumb(
 private const val VIEWPORT = 500f
 private const val STROKE = 13f
 
-private fun DrawScope.drawArt(id: String, tint: Color, width: Float) {
+/**
+ * 在 500×500 视口坐标系内绘制指定内置线稿（调用方负责把视口缩放到目标
+ * 画布）。`internal` 供 Stage 米制纸面面板 [io.github.boulea7.tracespace.ui.stage.StagePaperPanel]
+ * 在同一套拟合 / 旋转变换中复用同一批冻结路径，保证图库缩略图与 Stage 投影
+ * 中的内置线稿同源。
+ */
+internal fun DrawScope.drawBundledArt(id: String, tint: Color, width: Float) {
     val stroke = Stroke(width = width, cap = StrokeCap.Round, join = StrokeJoin.Round)
     fun path(block: Path.() -> Unit) {
         drawPath(Path().apply(block), color = tint, style = stroke)

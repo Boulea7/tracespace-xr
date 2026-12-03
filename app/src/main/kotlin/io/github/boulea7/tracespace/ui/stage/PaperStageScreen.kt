@@ -1,3 +1,14 @@
+/*
+ * TraceSpace MR 临摹舞台界面（SPEC §5.4 / §6 / §8；接线方案见
+ * docs/RUNTIME_WIRING.md）。本文件是 TraceSpace 自有的 Stage 内容外壳与
+ * HUD 卡片树；其中后台暂停 / 恢复时释放与重建跟踪会话的生命周期模式
+ * Adapted from pico-space-pro-kit examples/tracing-table (MIT)
+ * （upstream `TracingApp.PaperStage` 的 LocalLifecycleOwner RESUMED 观察 +
+ * `LaunchedEffect(active) { tracker.run() }`，快照 commit
+ * 564f960658dfb8496219bfaf56e196412d5e2b40，Copyright (c) 2026 Boulea7），
+ * 对应函数 KDoc 内保留同一注记。直接移植的跟踪 / 几何 / 准星 / 场景 /
+ * 位图代码分别在 `spatial/stage/` 与 `ui/stage/` 各新文件的文件头注明。
+ */
 package io.github.boulea7.tracespace.ui.stage
 
 import androidx.compose.foundation.layout.Arrangement

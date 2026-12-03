@@ -4,7 +4,7 @@ TraceSpace（临摹台，`io.github.boulea7.tracespace`）产品代码与 16 张
 线稿以 **Apache License 2.0** 发布（见根目录 [`LICENSE`](LICENSE)）。本文件登记
 随仓库分发或在构建 / 素材管线中复用的第三方代码、字体与素材许可。
 
-最后更新：2026-12-04（评审修复轮：许可一致性 + MIT 内核快照 vendoring）。
+最后更新：2026-12-04（MR 运行时接线轮：参考内核已移植进 `app` 源码集，直接移植文件头均带 Adapted 声明）。
 
 ## 1. Vendored MIT 标定内核（`third_party/tracing-kernel/`）
 
@@ -33,13 +33,35 @@ TraceSpace（临摹台，`io.github.boulea7.tracespace`）产品代码与 16 张
 | `third_party/tracing-kernel/upstream/measure/Geometry.kt` | `examples/spatial-measure/.../dev/spacepro/measure/Geometry.kt` | 空间测量几何（Möller–Trumbore / 网格求交对照） |
 
 当前产品核心 `app/src/main/kotlin/io/github/boulea7/tracespace/core/`
-（`Geometry.kt`、`CalibrationMachine.kt`、`Profile.kt`、`Codec.kt` 等）是按
-`docs/SPEC.md` §7.3 冻结公式独立重写的纯 Kotlin 实现，不依赖 PICO 类型，
-并由 96 个 JVM 单元测试锁定边界语义；其中 `CalibrationRules.coversPoint`
-已与冻结内核对齐：法线取第一个三角形，射线求交遍历全部索引三角形并取最近命中。
-Stage 运行时接线（Day6 里程碑）将按 SPEC §9 的分层把内核最小补丁以
-`dev.spacepro.tracing.kernel` 原包形式引入 `app` 源码集，文件头保留本声明、
-来源 commit 与 MIT 许可；数学 / 跟踪 / 准星 / 渲染不做产品化改写。
+（`Geometry.kt`、`CalibrationMachine.kt`、`Profile.kt`、`Codec.kt`、
+`StageLayout.kt` 等）是按 `docs/SPEC.md` §7.3 冻结公式独立重写的纯 Kotlin
+实现，不依赖 PICO 类型，由 25 个测试类 185 个 JVM 用例锁定边界语义
+（2026-12-04 实测 0 failures / 0 errors）；其中三角形覆盖与头部射线求交
+已与冻结内核对齐：法线取第一个三角形，射线遍历全部索引三角形并取 8 m 内
+最近命中。
+
+MR Stage 运行时接线已于 2026-12-04 在分支 `claude/wire-mr-runtime` 落地
+（接线方案与分层见 [`docs/RUNTIME_WIRING.md`](docs/RUNTIME_WIRING.md)）：
+参考内核的跟踪 / 几何 / 准星 / 场景 / 位图语义按原算法移植进 `app` 源码集，
+包名与状态桥接改为 TraceSpace 分层；每个直接移植文件的文件头均注明
+`Adapted from pico-space-pro-kit examples/tracing-table (MIT)`、快照路径、
+上游 commit `564f960658dfb8496219bfaf56e196412d5e2b40` 与
+Copyright (c) 2026 Boulea7 / MIT。移植落点对照：
+
+| 移植文件（`app/src/main/kotlin/io/github/boulea7/tracespace/`） | 上游来源（`third_party/tracing-kernel/upstream/`） |
+| --- | --- |
+| `spatial/stage/PicoStageTrackingSources.kt`、`StageTrackingSources.kt`、`StageTrackingModel.kt`、`StageTrackingRunner.kt`、`StagePlaneRoom.kt`、`StageAnchorMesh.kt` | `tracing/TraceTracking.kt`：PlaneTracking 订阅 / 3.5 s 快照竞争 / 进程级 Mutex / 50 ms HMD 循环 / finally 释放顺序 / basis 与索引三角形展开 |
+| `spatial/stage/StageRaycast.kt` | `tracing/TraceTracking.kt` + `measure/Geometry.kt`：8 m 有界头部射线最近命中 |
+| `core/StageLayout.kt`、`spatial/stage/StageScene.kt`、`spatial/stage/StagePaperPanel.kt` | `tracing/TraceScene.kt`：米制纸面变换链（1 mm 抬升、frame/0.5 m 缩放、旋转保比例）、三 AttachmentPanel、ECS 生命周期与 close 清理、HUD 相机锚定 `(0,-0.31,-1.35)` 与失败回退 |
+| `spatial/stage/StageReticlePanel.kt` | `tracing/TraceReticle.kt`：四段矩形刻线几何、8 mm / 0.12 m 比例与暗线 + 亮衬双色 |
+| `ui/stage/StageReferenceBitmap.kt` | `tracing/ReferenceImage.kt`：2048 长边 / 软件解码 / sRGB / IO 加载与回收 |
+| `ui/stage/PaperStageScreen.kt`（暂停 / 恢复生命周期段，函数 KDoc 与文件头注记） | `tracing/TracingApp.kt`：`PaperStage` 的 `LocalLifecycleOwner` RESUMED 观察 + `LaunchedEffect(active) { tracker.run() }` |
+
+`spatial/stage/CalibrationBridge.kt`、`StageProfileBridge.kt`、
+`TraceStageRuntime.kt` 与 `ui/stage/StageLineArtEnhancer.kt` 是 TraceSpace
+自有的编排 / 状态桥接 / 位图缓存代码，复用上述移植语义与 `core` 冻结规则，
+不构成上游代码复制。真机 PlaneTracking / HMD 联调、100 mm 精度与 30 分钟
+soak 尚未验收，README「当前进度」中对应复选框保持未勾选。
 
 ## 2. 字体
 

@@ -26,5 +26,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "VibeLabStarter"
+rootProject.name = "TraceSpace"
 include(":app")

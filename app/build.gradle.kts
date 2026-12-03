@@ -72,6 +72,14 @@ android {
         abortOnError = false
         checkReleaseBuilds = false
     }
+
+    testOptions {
+        unitTests {
+            // Core domain tests run on the JVM; the real org.json artifact is added
+            // as testImplementation so Android's stub org.json does not throw.
+            isReturnDefaultValues = true
+        }
+    }
 }
 
 dependencies {
@@ -86,6 +94,11 @@ dependencies {
     implementation(libs.spatial.ui.design)
     implementation(libs.spatial.ui.sense)
     implementation(libs.spatial.ui.tracking)
+
+    // Pure-Kotlin domain core unit tests (state machine, geometry, codec, store,
+    // practice stats). JUnit4 + real org.json are cached for offline builds.
+    testImplementation(libs.junit)
+    testImplementation(libs.org.json)
 }
 
 // Required by PICO Spatial BOM so upstream Compose UI artifacts do not collide with Spatial UI.

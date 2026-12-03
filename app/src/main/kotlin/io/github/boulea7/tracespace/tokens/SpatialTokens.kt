@@ -18,7 +18,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * Hello Space spatial ergonomics & clean white liquid-glass tokens.
+ * Spatial ergonomics & clean white liquid-glass tokens inherited from the
+ * VibeLab starter shell (TraceSpace design tokens `TraceTokens` with the Jade /
+ * warm-paper palette land with the W1 UI step; these geometry / glass helpers
+ * remain the shared surface baseline).
  *
  * Guarantees across Shared Space and Full Space screens:
  * - >= 60.dp eye-gaze + pinch hit targets

@@ -4,13 +4,15 @@ import android.os.Build
 import android.os.Bundle
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
-import io.github.boulea7.tracespace.state.HelloStarterController
 import com.pico.spatial.ui.platform.stub.SpatialLaunchActivity
 
 /**
  * Spatial entry Activity wired with Android 13+/16 [OnBackInvokedCallback]
- * so PICO 6DoF controller Y/B Back dismisses the Subwindow inspector or returns
- * to the Hello tab cleanly before closing the application.
+ * so PICO 6DoF controller Y/B Back closes the current surface cleanly.
+ *
+ * 后续 W1 路由栈 / Stage / W2 的返回层级由 TraceSessionController 与
+ * NavHost 提供（SPEC §6：Back 按路由栈返回，根页 Back = 退出应用）；
+ * 当前启动占位阶段根返回直接 finish。
  */
 class LaunchActivity : SpatialLaunchActivity() {
     private var backCallback: OnBackInvokedCallback? = null
@@ -20,10 +22,7 @@ class LaunchActivity : SpatialLaunchActivity() {
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val callback = OnBackInvokedCallback {
-                val handled = HelloStarterController.shared.handleSpatialBackNavigation()
-                if (!handled) {
-                    finish()
-                }
+                finish()
             }
             backCallback = callback
             onBackInvokedDispatcher.registerOnBackInvokedCallback(

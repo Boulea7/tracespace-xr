@@ -4,9 +4,13 @@
 CC0-1.0 或宽松许可（MIT / ISC / Apache-2.0）。**不包含**任何对标应用的云库
 图片、角色线稿、商标或第三方音频。许可证据与来源 commit 在本文件逐件登记。
 
-最后更新：2026-12-04（上架物料轮：新增 Pillow 几何图标源生成器
-`tools/draw_icon_source.py` 与根 `PRIVACY.md`，图标 / 海报按规定管线重生成；
-此前评审修复轮完成品牌图标 / 海报重生成、Apache-2.0 LICENSE 与 MIT 内核台账）。
+最后更新：2026-12-04（真实界面评审修复轮：海报改用真实库帧 + 买家 chip、
+图标管线改暖纸 / Jade 色板并重生成全套 R1001 资产、新增
+`tools/make_mr_composite.py` 标注示意 MR 合成图与 `tools/make_detail_series.py`
+七张 2560×1440 详情组图、`store/source/PAPER_SOURCES.md` 纸面来源台账；
+此前上架物料轮新增 Pillow 几何图标源生成器 `tools/draw_icon_source.py` 与根
+`PRIVACY.md`，图标 / 海报按规定管线重生成；更早评审修复轮完成品牌图标 /
+海报重生成、Apache-2.0 LICENSE 与 MIT 内核台账）。
 
 ## 1. 音频
 
@@ -49,11 +53,23 @@ CC0-1.0 或宽松许可（MIT / ISC / Apache-2.0）。**不包含**任何对标�
   `#F7F4EC` 银杏叶 + Jade `#1B6458` 放射叶脉，项目原创，Apache-2.0）保留
   在仓库中，对应内置 16 张线稿之一「银杏纹样」，也可作为
   `tools/make_icon.py --source` 的替代输入；它不再是当前商店图标源。
-- `store/poster-2560x1440.jpg`、`store/detail-1.jpg`、
-  `store/square-poster-1024.jpg` 由 `tools/make_poster.py` 以 TraceSpace
-  色板、捆绑 OFL 字体与原创 W1 图库 + W2 控制台 mock 重生成（无 Hello Space /
-  模板仓链接），方海报嵌入当前几何图标并以「临摹台 / TraceSpace」为标题；
-  当前为品牌生成图，提交冻结前将替换 / 补充为真机 2560×1440 截图。
+- `store/poster-2560x1440.jpg`、`store/square-poster-1024.jpg` 由
+  `tools/make_poster.py` 以 TraceSpace 色板、捆绑 OFL 字体与**真实 JVM
+  Compose 库帧** `store/screens/real-library-zh.png`（contain 取景，完整保留
+  顶栏 / 网格 / Dock / 状态 pill）重生成；特性 chip 为买家语言
+  （三点标定 / 16 原创线稿 / 中英双语 / 离线无账号），方海报嵌入当前暖色
+  几何图标。脚本无网络、无第三方图片。
+- `store/detail-1.jpg` … `store/detail-7.jpg`（均精确 2560×1440 JPG）由
+  `tools/make_detail_series.py` 生成：`detail-2..7` 是六张真实 Compose 帧
+  （`store/screens/real-*.png`，Roborazzi/Robolectric JVM 渲染，非真机
+  capture）的专用取景画布（双语标题、卖点卡、白色液态玻璃设备框，整帧
+  contain 不裁切）；`detail-1.jpg` 是 `tools/make_mr_composite.py` 产出的
+  **明确标注「示意」的合成演示图** `store/detail-mr-tracing.jpg`——程序生成
+  暖纸纹理（固定种子，无第三方照片）、1:1 移植 `BundledLineArt.kt` 的银杏
+  路径（约 62% 不透明度墨色 + Jade 叶脉）、三点 L 角与开口准星经透视贴到
+  纸面，常驻中英「示意 / Illustration · 合成演示，非真机截图」徽标。纸面
+  纹理与全部合成元素的来源 / 许可台账见 `store/source/PAPER_SOURCES.md`。
+  真机 MR hook 帧待 TracePaperStage 运行时落地后补充，合成图不得冒充截图。
 - 图库 16 张线稿在当前界面步骤由 `ui/art/BundledLineArt.kt` 的 Compose Canvas
   程序化原创绘制（植物 / 动物 / 风景 / 器物 / 纹样 / 趣味共 16 个母题），
   随产品代码 Apache-2.0。权威矢量母版 `artwork/lineart/<id>.svg` 与

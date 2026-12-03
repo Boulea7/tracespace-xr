@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.pico.spatial.ui.platform.containers.LocalSpatialNavigator
 import io.github.boulea7.tracespace.core.CalibrationStatus
@@ -169,6 +170,10 @@ internal fun StageCalibrationContent(
                 TraceMeta(
                     text = copy.cornerProgress(cornerIndex),
                     color = TraceTokens.TextMuted,
+                    // weight(1f) 让 Text 占满徽标右侧剩余宽度；End 对齐把
+                    // 「角点 n/3」固定到卡片右缘，与 W2 状态卡 SpaceBetween
+                    // 的对齐语言一致（评审 Finding：进度文字紧贴徽标、右半空白）。
+                    textAlign = TextAlign.End,
                     modifier = Modifier.weight(1f),
                 )
             }

@@ -8,11 +8,14 @@ the bundled SIL-OFL Noto Sans SC font (no network, no Node):
   store/detail-1.jpg                required detail image, exact 2560x1440 JPG <= 5 MiB
   store/square-poster-1024.jpg      Space Program square poster, 1024x1024 JPG <= 5 MiB
 
-Pass a real headset screenshot with --screenshot (any size; it is cover-fitted into
-the glass frame). Without --screenshot the script renders a clean TraceSpace
-two-window UI mock (library grid + compact dock + adjustment console) so the
-committed materials are spec-valid and on-brand; replace the mock detail image
-with a real headset capture before the final submission freeze.
+Pass a real headset/JVM screenshot with --screenshot (any size). Real frames
+are contain-fitted into the glass frame (full UI visible, warm glass backing
+in the margins); the built-in mock is cover-rendered at the exact frame size.
+Without --screenshot the script renders a clean TraceSpace two-window UI mock
+(library grid + compact dock + adjustment console) so the committed materials
+are spec-valid and on-brand; the store detail series is produced by
+``tools/make_detail_series.py`` and the MR illustration by
+``tools/make_mr_composite.py``.
 
 Requirements: Pillow. Install into a virtualenv (recommended on Homebrew/uv
 Python, which is PEP 668 externally managed):
@@ -67,7 +70,9 @@ GLASS = (255, 253, 248)
 # 海报固定品牌文案（可用 CLI 参数覆盖标题 / 副标题 / 图注）。
 BADGE_TEXT = "PICO SPACE PROGRAM · TRACESPACE"
 FOOTER_TEXT = "github.com/Boulea7/tracespace-xr  ·  离线 MR 空间描图台 · Offline MR tracing"
-FEATURE_CHIPS = ["三点标定 3-point", "16 原创线稿", "中英双语 ZH/EN", "60dp 热区"]
+# 面向买家 / 评审的卖点 chip：不使用「60dp 热区」这类 Android 布局术语
+# （无障碍触控指标写进商店描述与 README，不进营销图）。
+FEATURE_CHIPS = ["三点标定 3-point", "16 原创线稿", "中英双语 ZH/EN", "离线可用 · 无账号"]
 WIDE_CAPTION = "图库 + 调整控制台双窗"
 DETAIL_CAPTION_ZH = "选图 → 校准格 → 三点标定 → 描图"
 DETAIL_CAPTION_EN = "Pick · Calibrate · Trace in MR"
@@ -242,6 +247,20 @@ def cover_fit(image: Image.Image, box_w: int, box_h: int) -> Image.Image:
     return resized.crop((left, top, left + box_w, top + box_h))
 
 
+def contain_fit(image: Image.Image, box_w: int, box_h: int) -> tuple[Image.Image, int, int]:
+    """Scale image to fit *inside* the box preserving aspect ratio (no crop).
+
+    Used for real Compose frames whose full UI (top bar + bottom dock / status
+    pill) must stay visible; the caller draws a glass backing plate around the
+    centered result. Returns the resized image and its ``(width, height)``.
+    """
+    src_w, src_h = image.size
+    scale = min(box_w / src_w, box_h / src_h)
+    new_w = max(1, round(src_w * scale))
+    new_h = max(1, round(src_h * scale))
+    return image.resize((new_w, new_h), Image.Resampling.LANCZOS), new_w, new_h
+
+
 def rounded_frame(
     canvas: Image.Image,
     content: Image.Image,
@@ -249,19 +268,34 @@ def rounded_frame(
     radius: int,
     shadow: bool = True,
     border: bool = True,
+    fit: str = "cover",
+    backing: tuple[int, int, int, int] | None = (255, 253, 248, 255),
 ) -> None:
     x0, y0, x1, y1 = box
     w, h = x1 - x0, y1 - y0
     if shadow:
         shadow_layer = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
         sd = ImageDraw.Draw(shadow_layer)
-        sd.rounded_rectangle((x0, y0 + 26, x1, y1 + 26), radius=radius, fill=(31, 36, 48, 90))
+        # 暖墨投影（与 TraceTokens Ink1 同源），不用冷蓝 / 深灰实色。
+        sd.rounded_rectangle((x0, y0 + 26, x1, y1 + 26), radius=radius, fill=(32, 54, 50, 90))
         shadow_layer = shadow_layer.filter(ImageFilter.GaussianBlur(34))
         canvas.alpha_composite(shadow_layer)
-    mask = Image.new("L", (w, h), 0)
-    ImageDraw.Draw(mask).rounded_rectangle((0, 0, w, h), radius=radius, fill=255)
-    fitted = cover_fit(content.convert("RGBA"), w, h)
-    canvas.paste(fitted, (x0, y0), mask)
+    if fit == "contain":
+        # 玻璃背板：真实帧完整居中，两侧 / 上下留边由暖玻璃板承接。
+        if backing is not None:
+            bd0 = ImageDraw.Draw(canvas)
+            bd0.rounded_rectangle(box, radius=radius, fill=backing)
+        fitted, fw, fh = contain_fit(content.convert("RGBA"), w, h)
+        fx0 = x0 + (w - fw) // 2
+        fy0 = y0 + (h - fh) // 2
+        mask = Image.new("L", (fw, fh), 0)
+        ImageDraw.Draw(mask).rounded_rectangle((0, 0, fw, fh), radius=min(radius, fw // 2, fh // 2), fill=255)
+        canvas.paste(fitted, (fx0, fy0), mask)
+    else:
+        mask = Image.new("L", (w, h), 0)
+        ImageDraw.Draw(mask).rounded_rectangle((0, 0, w, h), radius=radius, fill=255)
+        fitted = cover_fit(content.convert("RGBA"), w, h)
+        canvas.paste(fitted, (x0, y0), mask)
     if border:
         bd = ImageDraw.Draw(canvas)
         bd.rounded_rectangle(box, radius=radius, outline=(255, 255, 255, 230), width=4)
@@ -537,13 +571,18 @@ def make_wide_poster(screenshot: Image.Image | None, font_path: Path | None,
 
     d.text((left_x, 1300), FOOTER_TEXT, font=font_footer, fill=INK_MUTED)
 
-    # Right-side glass frame with screenshot/mock.
+    # Right-side glass frame with screenshot/mock. Real frames use contain
+    # framing so the full UI (brand tile, top bar, bottom dock / status pill)
+    # is never cropped; the built-in mock is drawn at the exact frame size.
     frame_box = (1230, 300, 2420, 1080)
     decorative_rings(canvas, (1180, 240, 2470, 1140))
     shot = screenshot if screenshot is not None else render_mock_screenshot(
         frame_box[2] - frame_box[0], frame_box[3] - frame_box[1], font_path
     )
-    rounded_frame(canvas, shot, frame_box, radius=44)
+    rounded_frame(
+        canvas, shot, frame_box, radius=44,
+        fit="contain" if screenshot is not None else "cover",
+    )
 
     # Small floating caption under the frame.
     cap_font = load_font(34, 600, font_path)
@@ -569,7 +608,10 @@ def make_detail(screenshot: Image.Image | None, font_path: Path | None,
     shot = screenshot if screenshot is not None else render_mock_screenshot(
         frame_box[2] - frame_box[0], frame_box[3] - frame_box[1], font_path
     )
-    rounded_frame(canvas, shot, frame_box, radius=40)
+    rounded_frame(
+        canvas, shot, frame_box, radius=40,
+        fit="contain" if screenshot is not None else "cover",
+    )
     return canvas.convert("RGB")
 
 

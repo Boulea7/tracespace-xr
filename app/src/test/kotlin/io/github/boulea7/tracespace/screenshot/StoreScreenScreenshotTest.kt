@@ -113,7 +113,10 @@ class StoreScreenScreenshotTest {
     fun realConsoleLockedChinese() {
         val controller = StoreScreenFixtures.consoleLockedController()
         captureStorePng("real-console-locked-zh.png") {
-            ConsoleCaptureHost(controller, initialScrollPx = 0)
+            ConsoleCaptureHost(
+                controller,
+                initialScrollPx = StoreScreenFixtures.CONSOLE_LOCKED_SCROLL_PX,
+            )
         }
     }
 

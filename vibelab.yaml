@@ -18,8 +18,13 @@
 #      (or let the CLI use local HEAD at submission time);
 #   3. finish the TracePaperStage tracking runtime + real-device 100 mm
 #      precision check and the 30-minute soak report (docs/soak);
-#   4. replace store/detail-1.jpg with real 2560x1440 headset captures
-#      (hook -> pick -> sheet -> 3-point mark -> trace -> dual window).
+#   4. store/detail-1..7 are the 2026-12-04 series: detail-1 is the clearly
+#      labelled procedural MR composite (store/detail-mr-tracing.jpg,
+#      provenance store/source/PAPER_SOURCES.md) and detail-2..7 are real
+#      JVM-rendered Compose frames. After the Stage runtime lands, add real
+#      2560x1440 headset MR hook / dual-window captures (hook -> pick ->
+#      sheet -> 3-point mark -> trace -> dual window), replacing or extending
+#      the synthetic slot without relabelling the composite as a capture.
 # =============================================================================
 
 app:
@@ -43,17 +48,31 @@ app:
     - vibelab_server_vibe_app_tag_education
   category: application          # application | game（小写）
   icon: store/icon-1024.jpg       # 1024x1024 JPG <=4 MiB（tools/make_icon.py 生成）
-  landscape: store/poster-2560x1440.jpg   # 2560x1440 JPG <=5 MiB（必填）
-  detail_images:                  # 1-7 张，每张 2560x1440 <=5 MiB
+  landscape: store/poster-2560x1440.jpg   # 2560x1440 JPG <=5 MiB（必填；真实库帧 contain 取景 + 买家卖点 chip）
+  # 叙事顺序 1-7，全部精确 2560x1440 JPG <=5 MiB，由 tools/make_mr_composite.py
+  # 与 tools/make_detail_series.py 从真实 JVM Compose 帧 / 标注示意合成图生成：
+  #   1 MR 核心画面（程序生成纸面 + 同源银杏线稿透视合成，常驻「示意」徽标，非真机截图）
+  #   2-3 W1 图库真实帧（中文 / English，16 张真实线稿缩略图）
+  #   4   Stage 三点标定 HUD 真实帧（AIM_TR 1/3，角点进度右对齐）
+  #   5   W2 控制台调整态真实帧（标定中徽标 + 72%/115%/-12°）
+  #   6   W2 配色 / 边缘增强 / 操作行真实帧
+  #   7   W2 锁定态真实帧（琥珀横幅 + 禁用滑块与变灰数值，滚动取景已修）
+  detail_images:
     - store/detail-1.jpg
+    - store/detail-2.jpg
+    - store/detail-3.jpg
+    - store/detail-4.jpg
+    - store/detail-5.jpg
+    - store/detail-6.jpg
+    - store/detail-7.jpg
   videos: []                      # 选填，最多 3 个 {file, cover}，MP4 1080p/1440p <=500 MiB
 
 version:
   name: "0.1.0"                   # 1-50 字符，用户可见的版本名
   notes: |
-    TraceSpace 0.1.0 开发里程碑：纯 Kotlin 领域核心（三点标定几何与冻结边界、标定状态机、原子 JSON 存储与备份恢复、16 张程序化原创线稿、练习计时统计，13 个测试类 96 个 JVM 用例）；W1 白色液态玻璃图库台（2–4 列自适应网格、SAF/GazeDrop/系统分享/U 盘导入与坏图错误态、A4 300dpi 校准页渲染与分享、中英双语、设置与应用内隐私政策）；W2 独立调整控制台（透明度/大小/旋转步进与键盘、五色线稿、边缘增强、锁定、隐藏、重标二次确认），W1+W2 共享控制器实时同步；本轮修复默认窗口纵向预算、选择器取消误报、60dp 热区、多三角形覆盖校验与导入可解码校验，统一 Apache-2.0 LICENSE 并登记 MIT 内核第三方声明，品牌图标与海报管线本地化。MR 三点标定 Stage 运行时、真机精度与 30 分钟 soak 在参赛冻结前完成。
+    TraceSpace 0.1.0 开发里程碑：纯 Kotlin 领域核心（三点标定几何与冻结边界、标定状态机、原子 JSON 存储与备份恢复、16 张程序化原创线稿、练习计时统计，14 个测试类 102 个 JVM 用例，含 6 个 Roborazzi JVM 真实 Compose 界面截图测试）；W1 白色液态玻璃图库台（2–4 列自适应网格、SAF/GazeDrop/系统分享/U 盘导入与坏图错误态、A4 300dpi 校准页渲染与分享、中英双语、设置与应用内隐私政策）；W2 独立调整控制台（透明度/大小/旋转步进与键盘、五色线稿、边缘增强、锁定、隐藏、重标二次确认），W1+W2 共享控制器实时同步；本轮按真实界面评审修复锁定帧取景与禁用数值配色、标定文案歧义（NO_REFERENCE 语义改为「待标定」）、HUD 角点进度右对齐，并把商店物料升级为真实库帧宽海报 + detail-2..7 真实帧详情组与 detail-1 明确标注「示意」的程序合成 MR 图（暖纸纹理 + 同源银杏路径），图标管线改暖纸/Jade 色板；统一 Apache-2.0 LICENSE 并登记 MIT 内核第三方声明。MR 三点标定 Stage 运行时、真机精度与 30 分钟 soak 在参赛冻结前完成。
   # contact_email 故意不填：公开仓与商店问卷通过 GitHub Issues 联系，不写真实邮箱。
-  review_notes: "构建验证（JDK21 离线）：JAVA_HOME=$HOME/.local/share/mise/installs/java/temurin-21 ANDROID_HOME=$HOME/Library/Android/sdk ./gradlew --offline assembleDebug testDebugUnitTest => BUILD SUCCESSFUL，13 测试类 96 用例 0 失败；python3 -I tools/vibelab_check.py 全部 PASS。审核路径：启动 W1 图库 -> 浏览/选择内置线稿或导入图片（取消系统选择器不应出现错误条；损坏图片显示不可读且不替换当前参考）-> 校准页查看并分享 A4 校准格 -> 顶栏「调整窗」打开 W2 拖动滑块/切换语言（语言提示为短时 Toast，状态行不常驻）-> W1「开始标定」经 SPATIAL_DATA 权限进入 TracePaperStage（当前为开口准星 + 标定 HUD 外壳；三点跟踪运行时与真机 100mm 精度、30 分钟 soak 为冻结前必验项）-> 手柄 B 优先关闭 W2/Stage，图库根页 B 退出。"
+  review_notes: "构建验证（JDK21 离线）：JAVA_HOME=$HOME/.local/share/mise/installs/java/temurin-21 ANDROID_HOME=$HOME/Library/Android/sdk ./gradlew --offline assembleDebug testDebugUnitTest => BUILD SUCCESSFUL，14 测试类 102 用例 0 失败 0 跳过（含 StoreScreenScreenshotTest 6 帧）；:app:recordStoreScreens 重渲 store/screens/real-*.png 并逐张 Read 目检（锁定帧 132px 取景无裁切、禁用数值变灰、HUD 角点右对齐、控制台徽标叙事一致）；python3 -I tools/vibelab_check.py => 汇总 PASS 26 / WARN 1 / FAIL 0（WARN 为旧 release APK 时效，冻结前跑 assembleRelease 即可）；tools 下 66 个 Python 测试全 OK、make_icon --check FAIL=0 WARN=0。审核路径：启动 W1 图库 -> 浏览/选择内置线稿或导入图片（取消系统选择器不应出现错误条；损坏图片显示不可读且不替换当前参考）-> 校准页查看并分享 A4 校准格 -> 顶栏「调整窗」打开 W2 拖动滑块/切换语言（语言提示为短时 Toast，状态行不常驻）-> W1「开始标定」经 SPATIAL_DATA 权限进入 TracePaperStage（当前为开口准星 + 标定 HUD 外壳；三点跟踪运行时与真机 100mm 精度、30 分钟 soak 为冻结前必验项）-> 手柄 B 优先关闭 W2/Stage，图库根页 B 退出。商店详情组 detail-1 为标注「示意」的合成 MR 图，detail-2..7 为真实 JVM Compose 帧，勿把合成图当真机截图。"
 
 build:
   # 公开仓 URL（仓库创建并推送后即为该地址；本评审轮按任务约束未执行 push）。

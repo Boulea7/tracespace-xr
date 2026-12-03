@@ -310,7 +310,9 @@ fun TraceSliderRow(
                 text = valueText,
                 fontSize = TraceTokens.TitleSmSize,
                 fontWeight = TraceTokens.StrongWeight,
-                color = TraceTokens.Jade,
+                // 禁用态数值必须与标签 / 步进钮 / 轨道一起退到 muted，
+                // 否则满饱和 Jade 读数会让用户以为仍可拖动修改（评审 Finding）。
+                color = if (enabled) TraceTokens.Jade else TraceTokens.TextMuted,
                 textAlign = TextAlign.End,
             )
         }

@@ -158,6 +158,8 @@ class TraceCopy internal constructor(
     // ---- W2 控制台 ----
     val calStatusTitle: String get() = this[TraceCopyKeys.CAL_STATUS_TITLE]
     val statusNoReference: String get() = this[TraceCopyKeys.STATUS_NO_REFERENCE]
+    /** 锁定态状态卡内的短状态；完整动作提示只出现在调整卡的琥珀横幅。 */
+    val statusLockedShort: String get() = this[TraceCopyKeys.STATUS_LOCKED_SHORT]
     val statusCalibrating: String get() = this[TraceCopyKeys.STATUS_CALIBRATING]
     val statusCalibrated: String get() = this[TraceCopyKeys.STATUS_CALIBRATED]
     val statusRecovering: String get() = this[TraceCopyKeys.STATUS_RECOVERING]
@@ -452,6 +454,7 @@ object TraceCopyKeys {
     const val STAGE_OPEN_CONSOLE = "stage_open_console"
     const val CAL_STATUS_TITLE = "cal_status_title"
     const val STATUS_NO_REFERENCE = "status_no_reference"
+    const val STATUS_LOCKED_SHORT = "status_locked_short"
     const val STATUS_CALIBRATING = "status_calibrating"
     const val STATUS_CALIBRATED = "status_calibrated"
     const val STATUS_RECOVERING = "status_recovering"
@@ -514,7 +517,7 @@ object TraceCopyKeys {
         ABOUT_ART_BODY, ABOUT_OFFLINE, ABOUT_OFFLINE_BODY, VERSION_NAME,
         PRIVACY_ENTRY, PRIVACY_TITLE, PRIVACY_BODY,
         STAGE_HUD_TITLE, STAGE_HUD_SUBTITLE, STAGE_EXIT, STAGE_OPEN_CONSOLE,
-        CAL_STATUS_TITLE, STATUS_NO_REFERENCE, STATUS_CALIBRATING, STATUS_CALIBRATED,
+        CAL_STATUS_TITLE, STATUS_NO_REFERENCE, STATUS_LOCKED_SHORT, STATUS_CALIBRATING, STATUS_CALIBRATED,
         STATUS_RECOVERING, STATUS_INVALID, STATUS_RESTORED,
         ENTER_STAGE, ENTER_STAGE_DESC, RECALIBRATE, RECALIBRATE_ARMED, RECALIBRATE_DESC,
         SECTION_ADJUSTMENTS, OPACITY_LABEL, SCALE_LABEL, ROTATION_LABEL,
@@ -656,7 +659,8 @@ object TraceI18n {
         TraceCopyKeys.STAGE_EXIT to "退出舞台",
         TraceCopyKeys.STAGE_OPEN_CONSOLE to "调整控制台",
         TraceCopyKeys.CAL_STATUS_TITLE to "标定状态",
-        TraceCopyKeys.STATUS_NO_REFERENCE to "未选择参考",
+        TraceCopyKeys.STATUS_NO_REFERENCE to "待标定",
+        TraceCopyKeys.STATUS_LOCKED_SHORT to "参考图已锁定",
         TraceCopyKeys.STATUS_CALIBRATING to "三点标定中",
         TraceCopyKeys.STATUS_CALIBRATED to "已标定",
         TraceCopyKeys.STATUS_RECOVERING to "跟踪恢复中",
@@ -816,7 +820,8 @@ object TraceI18n {
         TraceCopyKeys.STAGE_EXIT to "Exit stage",
         TraceCopyKeys.STAGE_OPEN_CONSOLE to "Adjustment console",
         TraceCopyKeys.CAL_STATUS_TITLE to "Calibration status",
-        TraceCopyKeys.STATUS_NO_REFERENCE to "No reference",
+        TraceCopyKeys.STATUS_NO_REFERENCE to "Not calibrated yet",
+        TraceCopyKeys.STATUS_LOCKED_SHORT to "Reference locked",
         TraceCopyKeys.STATUS_CALIBRATING to "Calibrating 3 points",
         TraceCopyKeys.STATUS_CALIBRATED to "Calibrated",
         TraceCopyKeys.STATUS_RECOVERING to "Recovering tracking",

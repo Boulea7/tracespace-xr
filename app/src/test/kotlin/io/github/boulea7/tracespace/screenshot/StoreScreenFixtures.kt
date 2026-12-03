@@ -59,9 +59,17 @@ object StoreScreenFixtures {
      * -12°, vermilion ink swatch selected, line-art edge extraction on with
      * strength 64%. All set through the controller's public setters (which
      * run the locked-guarded reducer and clamp rules).
+     *
+     * The reference is the seeded ginkgo and the three-point flow has just
+     * started ([TraceIntent.CalibrationStarted], step AIM_TL / 角点 0/3), so
+     * the status card badge reads「三点标定中」instead of the first-run
+     *「待标定」state — the configured transforms are being adjusted against a
+     * reference whose calibration is in progress, matching the store narrative
+     * (pick → calibrate → adjust → trace).
      */
     fun consoleAdjustedController(): TraceSessionController {
         val controller = TraceSessionController()
+        controller.dispatch(TraceIntent.CalibrationStarted)
         controller.setOpacityPercent(OPACITY_PERCENT)
         controller.setScale(SCALE)
         controller.setRotationDeg(ROTATION_DEG)
@@ -112,4 +120,18 @@ object StoreScreenFixtures {
      * rendered PNG and clamped by the real scroll state to the content max.
      */
     const val CONSOLE_INK_SCROLL_PX = 668
+
+    /**
+     * Scroll offset (px at xhdpi) for the locked frame. The locked state adds
+     * the ~46 dp amber lock banner inside the adjustments card, which pushes
+     * the third (rotation) slider past the scroll viewport bottom at offset 0
+     * (its track and the −/＋ buttons were clipped in the committed frame).
+     * 132 px is tuned against the rendered 1240x1440 PNG: the title bar is
+     * cleanly scrolled off, the full calibration status card (「三点标定中」
+     * badge + short「参考图已锁定」message) sits with a comfortable top inset,
+     * the amber banner and all three disabled slider rows (including the
+     * muted value readings) are fully visible, and the frame ends just after
+     * the「线稿颜色」section label so no swatch is clipped at the bottom edge.
+     */
+    const val CONSOLE_LOCKED_SCROLL_PX = 132
 }

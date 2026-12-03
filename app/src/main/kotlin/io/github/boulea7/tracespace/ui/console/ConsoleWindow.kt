@@ -173,6 +173,13 @@ internal fun ConsoleContent(
         CalibrationStatus.INVALID -> copy.statusInvalid
         CalibrationStatus.RESTORED -> copy.statusRestored
     }
+    // 锁定态下状态卡只保留短状态；完整动作提示（可隐藏参考图或解锁）由
+    // 图层调整卡内的琥珀横幅唯一承载，避免同一句提示在一屏重复两次。
+    val statusCardMessage = if (locked && state.statusKey == TraceStatusKey.LOCKED_HINT) {
+        copy.statusLockedShort
+    } else {
+        copy.status(state.statusKey, state.statusArg)
+    }
 
     Column(
         modifier = Modifier
@@ -270,7 +277,7 @@ internal fun ConsoleContent(
                         TraceMeta(text = copy.cornerProgress(cornerDone))
                     }
                     TraceMeta(
-                        text = copy.status(state.statusKey, state.statusArg),
+                        text = statusCardMessage,
                         color = TraceTokens.TextPrimary,
                         fontWeight = TraceTokens.BodyWeight,
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },

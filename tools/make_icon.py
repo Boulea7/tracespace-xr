@@ -259,8 +259,9 @@ def draw_default_source(path: Path, accent: tuple[int, int, int]) -> None:
     halo_layer = Image.new("RGBA", (s, s), (255, 255, 255, 0))
     halo_layer.putalpha(halo_mask)
 
-    # White glass body: pure white top -> cool cloud-white bottom.
-    body_grad = vertical_gradient_rgba(s, (255, 255, 255, 255), (223, 233, 255, 255))
+    # White glass body: pure white top -> warm jade-mist bottom (on-brand
+    # rice-paper / Jade palette, no cool blue family that the app UI never uses).
+    body_grad = vertical_gradient_rgba(s, (255, 255, 255, 255), (232, 240, 236, 255))
     body = Image.new("RGBA", (s, s), (0, 0, 0, 0))
     body.paste(body_grad, (0, 0), star_mask)
 
@@ -300,16 +301,22 @@ def draw_default_source(path: Path, accent: tuple[int, int, int]) -> None:
 # --------------------------------------------------------------------------- #
 
 def build_background_layer(accent: tuple[int, int, int]) -> Image.Image:
-    """icon_3d_layer_0: opaque inscribed-circle liquid-glass disk (R1001 bg)."""
+    """icon_3d_layer_0: opaque inscribed-circle liquid-glass disk (R1001 bg).
+
+    Warm rice-paper -> jade-mist vertical gradient matching the in-app
+    TraceTokens palette (#FCFAF5 -> #E2ECE5) and the white liquid-glass design
+    system; ambient glows are brand Jade + warm rice, never the old cool blue.
+    """
     layer = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
     grad = vertical_gradient_rgba(
-        SIZE, (255, 255, 255, 255), (224, 235, 255, 255)
+        SIZE, (252, 250, 245, 255), (226, 236, 229, 255)
     )
     layer.paste(grad, (0, 0), circle_mask())
 
-    # Cool blue ambient glows (centered, soft; the final circle mask clips them).
+    # Warm brand ambient glows (centered, soft; the final circle mask clips them):
+    # Jade accent halo + warm rice light pool.
     glow1 = radial_glow(SIZE, (CENTER, CENTER), CIRCLE_R, accent, 64)
-    glow2 = radial_glow(SIZE, (CENTER, CENTER), CIRCLE_R, (120, 170, 255), 52)
+    glow2 = radial_glow(SIZE, (CENTER, CENTER), CIRCLE_R, (240, 233, 217), 52)
     layer = Image.alpha_composite(layer, glow1)
     layer = Image.alpha_composite(layer, glow2)
 
@@ -335,14 +342,14 @@ def build_card_layer(accent: tuple[int, int, int]) -> Image.Image:
     card_radius = CARD_RADIUS
     card_mask = rounded_rect_mask(CARD_BOX, card_radius)
 
-    # Soft deep-blue drop shadow (blurred alpha mask; never a solid outline).
+    # Soft warm-ink drop shadow (blurred alpha mask; never a solid outline).
     shadow_mask = Image.new("L", (SIZE, SIZE), 0)
     ImageDraw.Draw(shadow_mask).rounded_rectangle(
         (x0, y0 + 26, x1, y1 + 26),
         radius=card_radius,
         fill=115,
     )
-    shadow = Image.new("RGBA", (SIZE, SIZE), (30, 40, 110, 0))
+    shadow = Image.new("RGBA", (SIZE, SIZE), (32, 54, 50, 0))
     shadow.putalpha(shadow_mask.filter(ImageFilter.GaussianBlur(28)))
     layer = Image.alpha_composite(layer, shadow)
 
@@ -394,13 +401,13 @@ def build_card_layer(accent: tuple[int, int, int]) -> Image.Image:
     sheen_layer.paste(sheen, (0, 0), card_mask)
     card = Image.alpha_composite(card, sheen_layer)
 
-    # Light glass rims only (white / pale-blue low-alpha strokes; no dark line).
+    # Light glass rims only (white / pale-jade low-alpha strokes; no dark line).
     cd = ImageDraw.Draw(card)
     cd.rounded_rectangle(CARD_BOX, radius=card_radius, outline=(255, 255, 255, 215), width=4)
     cd.rounded_rectangle(
         (x0 + 8, y0 + 8, x1 - 8, y1 - 8),
         radius=card_radius - 7,
-        outline=(201, 216, 255, 120),
+        outline=(214, 228, 222, 120),
         width=2,
     )
 
@@ -780,8 +787,10 @@ def run_pipeline(root: Path, source_path: Path, accent: tuple[int, int, int]) ->
     write_drawables_xml(values)
 
     # Flat full-bleed composite for the upload JPG and the Android launcher icon.
+    # Warm paper -> jade mist corners so the square store/launcher icon matches
+    # the in-app warm palette (the R1001 circle disk is composited on top).
     flat_bg = vertical_gradient_rgba(
-        SIZE, (255, 255, 255, 255), (214, 228, 255, 255)
+        SIZE, (252, 250, 245, 255), (226, 236, 229, 255)
     ).convert("RGBA")
     flat_bg = Image.alpha_composite(
         flat_bg, radial_glow(SIZE, (CENTER, CENTER), CIRCLE_R, accent, 56)

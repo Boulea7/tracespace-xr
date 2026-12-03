@@ -1,0 +1,239 @@
+package io.github.boulea7.tracespace.screenshot
+
+import android.app.Application
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import com.github.takahirom.roborazzi.captureRoboImage
+import io.github.boulea7.tracespace.core.AppLanguage
+import io.github.boulea7.tracespace.state.TraceSessionController
+import io.github.boulea7.tracespace.ui.TraceActions
+import io.github.boulea7.tracespace.ui.TraceFeedback
+import io.github.boulea7.tracespace.ui.console.ConsoleContent
+import io.github.boulea7.tracespace.ui.desk.TraceDeskContent
+import io.github.boulea7.tracespace.ui.stage.StageCalibrationContent
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.io.DataInputStream
+import java.io.File
+import java.io.FileInputStream
+
+/**
+ * Renders TraceSpace's REAL Compose window content on the JVM (Robolectric
+ * NATIVE graphics + Roborazzi) and writes the store screenshots to the
+ * directory in the `store.screens.dir` system property (set by the Gradle
+ * test tasks):
+ *
+ *   real-library-zh.png          W1 MainPlanarWindow 1120x820dp, Chinese
+ *                                default first frame: all 16 bundled vector
+ *                                line-art thumbnails in the adaptive grid,
+ *                                ginkgo selected, current-reference dock +
+ *                                bottom status pill
+ *   real-library-en.png          same W1 window in English locale
+ *   real-calibration-step-zh.png TracePaperStage HUD at the middle step of
+ *                                the three-point flow (AIM_TR / top-right,
+ *                                角点 1/3, CALIBRATING) with the open reticle
+ *   real-console-adjusted-zh.png W2 console 620x720dp with opacity 72% /
+ *                                scale 115% / rotation -12° and the top of
+ *                                the adjustment card
+ *   real-console-ink-zh.png      same W2 scrolled to the five ink swatches
+ *                                (vermilion selected), line-art strength 64%
+ *                                and the visibility/lock/recalibrate actions
+ *   real-console-locked-zh.png   W2 in the locked state: amber lock hint and
+ *                                disabled transform/color/enhancement controls
+ *
+ * The Spatial SDK panel/scene hosts (`DefaultWindowContainer` /
+ * `WindowContainer` / `Stage`, `PicoTheme`, navigator / haptic / audio
+ * CompositionLocals) are intentionally not rendered: the tests target the
+ * extracted internal content composables ([TraceDeskContent],
+ * [StageCalibrationContent], [ConsoleContent]) which are the exact trees
+ * inside the Spatial panels; production call sites in `TraceApp.kt`,
+ * `TraceDeskRoot.kt`, `PaperStageScreen.kt` and `ConsoleWindow.kt` behave
+ * unchanged. Sample state comes from [StoreScreenFixtures] through the real
+ * controller / reducer; every action callback is an empty lambda or a real
+ * [TraceActions] with a null navigator. Run via
+ * `./gradlew :app:recordStoreScreens` to write directly into store/screens/.
+ */
+@RunWith(RobolectricTestRunner::class)
+class StoreScreenScreenshotTest {
+
+    @Test
+    @Config(qualifiers = StoreScreenFixtures.MAIN_QUALIFIERS, application = Application::class)
+    fun realLibraryChinese() {
+        val controller = StoreScreenFixtures.libraryController(AppLanguage.ZH_CN)
+        captureStorePng("real-library-zh.png") { DeskCaptureHost(controller) }
+    }
+
+    @Test
+    @Config(qualifiers = StoreScreenFixtures.MAIN_QUALIFIERS, application = Application::class)
+    fun realLibraryEnglish() {
+        val controller = StoreScreenFixtures.libraryController(AppLanguage.EN_US)
+        captureStorePng("real-library-en.png") { DeskCaptureHost(controller) }
+    }
+
+    @Test
+    @Config(qualifiers = StoreScreenFixtures.STAGE_QUALIFIERS, application = Application::class)
+    fun realCalibrationMidStepChinese() {
+        val controller = StoreScreenFixtures.calibrationMidStepController()
+        captureStorePng("real-calibration-step-zh.png") { StageCaptureHost(controller) }
+    }
+
+    @Test
+    @Config(qualifiers = StoreScreenFixtures.CONSOLE_QUALIFIERS, application = Application::class)
+    fun realConsoleAdjustedChinese() {
+        val controller = StoreScreenFixtures.consoleAdjustedController()
+        captureStorePng("real-console-adjusted-zh.png") {
+            ConsoleCaptureHost(controller, initialScrollPx = 0)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = StoreScreenFixtures.CONSOLE_QUALIFIERS, application = Application::class)
+    fun realConsoleInkSectionChinese() {
+        val controller = StoreScreenFixtures.consoleAdjustedController()
+        captureStorePng("real-console-ink-zh.png") {
+            ConsoleCaptureHost(
+                controller,
+                initialScrollPx = StoreScreenFixtures.CONSOLE_INK_SCROLL_PX,
+            )
+        }
+    }
+
+    @Test
+    @Config(qualifiers = StoreScreenFixtures.CONSOLE_QUALIFIERS, application = Application::class)
+    fun realConsoleLockedChinese() {
+        val controller = StoreScreenFixtures.consoleLockedController()
+        captureStorePng("real-console-locked-zh.png") {
+            ConsoleCaptureHost(controller, initialScrollPx = 0)
+        }
+    }
+
+    private fun captureStorePng(fileName: String, content: @Composable () -> Unit) {
+        val dir = File(System.getProperty("store.screens.dir") ?: "build/store-screens")
+        dir.mkdirs()
+        val out = File(dir, fileName)
+        // roborazzi.test.record=true is set by the Gradle Test tasks; without
+        // it Roborazzi defaults to task type None and silently no-ops.
+        captureRoboImage(out.absolutePath) { content() }
+
+        assertTrue("screenshot was not written: ${out.absolutePath}", out.exists())
+        assertTrue("screenshot too small: ${out.absolutePath} (${out.length()} bytes)", out.length() > 30_000)
+        // Read dimensions straight from the PNG IHDR chunk. BitmapFactory.decodeFile
+        // trips Robolectric's FileDescriptor interceptor on JDK 21 module access.
+        val (width, height) = readPngDimensions(out)
+        assertTrue("screenshot has no decodable dimensions: ${out.absolutePath}", width > 0 && height > 0)
+        println("STORE_SCREEN $fileName ${width}x${height} ${out.length()}B -> ${out.absolutePath}")
+    }
+
+    /** Parses the PNG IHDR width/height (big-endian uint32 at bytes 16..23). */
+    private fun readPngDimensions(png: File): Pair<Int, Int> {
+        DataInputStream(FileInputStream(png)).use { input ->
+            val signature = ByteArray(8)
+            input.readFully(signature)
+            check(signature.contentEquals(
+                byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A),
+            )) {
+                "not a PNG: ${png.absolutePath}"
+            }
+            input.readInt() // IHDR chunk length
+            val type = ByteArray(4)
+            input.readFully(type)
+            check(type.contentEquals("IHDR".toByteArray())) { "missing IHDR: ${png.absolutePath}" }
+            val width = input.readInt()
+            val height = input.readInt()
+            return width to height
+        }
+    }
+
+    /**
+     * Host for the 1120x820dp W1 library window: the exact extracted desk
+     * content tree over a soft warm mist backdrop standing in for the Spatial
+     * window material background visible around the 32dp glass corners.
+     * Feedback/platform players are null-safe test doubles and the actions
+     * carry a null SpatialNavigator (every navigator call is null-guarded).
+     */
+    @Composable
+    private fun DeskCaptureHost(controller: TraceSessionController) {
+        val feedback = remember(controller) {
+            TraceFeedback(haptic = null, cue = null) { controller.value.settings }
+        }
+        val scope = rememberCoroutineScope()
+        val actions = remember(controller, feedback, scope) {
+            TraceActions(controller, feedback, navigator = null, scope = scope)
+        }
+        Box(modifier = Modifier.fillMaxSize()) {
+            StoreBackdrop(modifier = Modifier.fillMaxSize())
+            TraceDeskContent(
+                controller = controller,
+                feedback = feedback,
+                actions = actions,
+                activity = null,
+            )
+        }
+    }
+
+    /** Host for the Full-Space Stage HUD composition (reticle + bottom card). */
+    @Composable
+    private fun StageCaptureHost(controller: TraceSessionController) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            StoreBackdrop(modifier = Modifier.fillMaxSize())
+            StageCalibrationContent(
+                controller = controller,
+                onOpenConsole = { },
+                onExit = { },
+            )
+        }
+    }
+
+    /** Host for the 620x720dp W2 console content tree. */
+    @Composable
+    private fun ConsoleCaptureHost(controller: TraceSessionController, initialScrollPx: Int) {
+        val feedback = remember(controller) {
+            TraceFeedback(haptic = null, cue = null) { controller.value.settings }
+        }
+        val scope = rememberCoroutineScope()
+        val actions = remember(controller, feedback, scope) {
+            TraceActions(controller, feedback, navigator = null, scope = scope)
+        }
+        Box(modifier = Modifier.fillMaxSize()) {
+            StoreBackdrop(modifier = Modifier.fillMaxSize())
+            ConsoleContent(
+                controller = controller,
+                feedback = feedback,
+                actions = actions,
+                onClose = { },
+                initialScrollPx = initialScrollPx,
+            )
+        }
+    }
+
+    /**
+     * Soft jade-mist -> rice-paper -> jade-mist vertical backdrop standing in
+     * for the Spatial window material / color-passthrough environment behind
+     * the translucent white liquid-glass panels. Test-only decoration; the
+     * rendered tree itself is the real app UI.
+     */
+    @Composable
+    private fun StoreBackdrop(modifier: Modifier = Modifier) {
+        Box(
+            modifier = modifier.background(
+                Brush.verticalGradient(
+                    colors = listOf(
+                        Color(0xFFD4E0DA),
+                        Color(0xFFF0E9D9),
+                        Color(0xFFCEDBD5),
+                    ),
+                ),
+            ),
+        )
+    }
+}

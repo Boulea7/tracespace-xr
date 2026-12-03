@@ -63,13 +63,41 @@ fun PaperStageContent(controller: TraceSessionController) {
     val feedback = rememberTraceFeedback(controller)
     val actions = rememberTraceActions(controller, feedback)
     val scope = rememberCoroutineScope()
-    val state by controller.state.collectAsState()
-    val copy = controller.copy
-    val opaque = state.settings.reduceTransparency
 
+    // Stage 组合销毁（系统返回 / 退出按钮 / 系统关闭）时同步 ExitStage。
     DisposableEffect(Unit) {
         onDispose { controller.dispatch(TraceIntent.ExitStage) }
     }
+
+    StageCalibrationContent(
+        controller = controller,
+        onOpenConsole = {
+            feedback.select()
+            actions.openConsole()
+        },
+        onExit = {
+            feedback.close()
+            scope.launch { runCatching { navigator.closeStage() } }
+        },
+    )
+}
+
+/**
+ * MR 舞台内的三点标定 HUD 精确内容树（开口准星 + 底部相机锚定风格玻璃
+ * HUD 卡）。本组合不读取 `LocalSpatialNavigator` 等 Spatial SDK
+ * CompositionLocal，JVM 截图测试可直接以真实标定状态（如 AIM_TR 中间
+ * 步骤）渲染；动作回调在测试中传空 lambda，生产调用点
+ * [PaperStageContent] 接入真实 navigator / 反馈，行为不变。
+ */
+@Composable
+internal fun StageCalibrationContent(
+    controller: TraceSessionController,
+    onOpenConsole: () -> Unit,
+    onExit: () -> Unit,
+) {
+    val state by controller.state.collectAsState()
+    val copy = controller.copy
+    val opaque = state.settings.reduceTransparency
 
     val cornerIndex = when (state.calibrationStatus) {
         CalibrationStatus.CALIBRATED, CalibrationStatus.RESTORED -> 3
@@ -127,10 +155,7 @@ fun PaperStageContent(controller: TraceSessionController) {
                 TraceIconButton(
                     icon = TraceIcons.Close,
                     contentDescription = copy.stageExit,
-                    onClick = {
-                        feedback.close()
-                        scope.launch { runCatching { navigator.closeStage() } }
-                    },
+                    onClick = onExit,
                     tone = TraceTone.SECONDARY,
                 )
             }
@@ -159,10 +184,7 @@ fun PaperStageContent(controller: TraceSessionController) {
             ) {
                 TraceButton(
                     text = copy.stageOpenConsole,
-                    onClick = {
-                        feedback.select()
-                        actions.openConsole()
-                    },
+                    onClick = onOpenConsole,
                     tone = TraceTone.FROST,
                     leadingIcon = TraceIcons.Console,
                     contentDescription = copy.openConsole,
@@ -170,10 +192,7 @@ fun PaperStageContent(controller: TraceSessionController) {
                 )
                 TraceButton(
                     text = copy.stageExit,
-                    onClick = {
-                        feedback.close()
-                        scope.launch { runCatching { navigator.closeStage() } }
-                    },
+                    onClick = onExit,
                     tone = TraceTone.SECONDARY,
                     leadingIcon = TraceIcons.Close,
                     contentDescription = copy.stageExit,

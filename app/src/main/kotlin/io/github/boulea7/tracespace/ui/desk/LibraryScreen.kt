@@ -204,6 +204,7 @@ fun LibraryScreen(
                         item = item,
                         selected = item.id == state.currentId,
                         language = state.language,
+                        copy = copy,
                         opaque = opaque,
                         onSelect = {
                             feedback.select()
@@ -257,11 +258,11 @@ private fun ReferenceCard(
     item: ReferenceItem,
     selected: Boolean,
     language: io.github.boulea7.tracespace.core.AppLanguage,
+    copy: io.github.boulea7.tracespace.i18n.TraceCopy,
     opaque: Boolean,
     onSelect: () -> Unit,
     onRemove: () -> Unit,
 ) {
-    val copy = TraceSessionController.shared.copy
     val shape = RoundedCornerShape(TraceTokens.RadiusPanel)
     Column(
         modifier = Modifier

@@ -40,7 +40,12 @@ fun BundledArt(
             .then(if (contentDescription != null) Modifier.semantics { this.contentDescription = contentDescription } else Modifier),
     ) {
         val scale = size.minDimension / VIEWPORT
-        scale(scale, scale) {
+        // Scale the frozen 500x500 viewport about the origin so viewport
+        // coordinates map 1:1 onto the square canvas (0..500 -> 0..size).
+        // DrawScope.scale's default pivot is the canvas center; with raw
+        // viewport coordinates that would shift every motif bottom-right and
+        // clip it at the canvas edge (caught by the JVM store renders).
+        scale(scale, scale, pivot = Offset.Zero) {
             drawArt(id, tint, STROKE)
         }
     }

@@ -63,21 +63,47 @@ private const val LANGUAGE_NOTICE_VISIBLE_MS = 2400L
 private val LANGUAGE_NOTICE_BOTTOM = 88.dp
 
 /**
- * W1 图库台主窗口根组合（SPEC §6 主 Planar 窗口）。
+ * W1 图库台主窗口根组合（SPEC §6 主 Planar 窗口）的 Spatial 宿主入口。
  *
- * 白色液态玻璃主面 + 顶部品牌 / 语言 / 调整窗 / 设置 + 三段 W1 内路由
- * （图库 / 校准页 / 设置）+ 反馈条（导入错误、Stage 错误、数据恢复）+
- * 底部状态 live region + 移除确认模态。所有屏幕与 W2 共享
- * [TraceSessionController.shared]。
+ * 只做平台接线：构造跨屏幕共享的 [TraceFeedback] / [TraceActions]，并从
+ * Compose 上下文解析宿主 [LaunchActivity]。窗口内部完整内容树在
+ * [TraceDeskContent]——白色液态玻璃主面 + 顶部品牌 / 语言 / 调整窗 / 设置 +
+ * 三段 W1 内路由（图库 / 校准页 / 设置）+ 反馈条（导入错误、Stage 错误、
+ * 数据恢复）+ 底部状态 live region + 语言轻提示 + 移除确认模态。所有屏幕与
+ * W2 共享 [TraceSessionController.shared]。
  */
 @Composable
 fun TraceDeskRoot(controller: TraceSessionController) {
-    val state by controller.state.collectAsState()
-    val copy = controller.copy
     val feedback: TraceFeedback = rememberTraceFeedback(controller)
     val actions: TraceActions = rememberTraceActions(controller, feedback)
     val context = LocalContext.current
     val activity = LaunchActivity.from(context)
+    TraceDeskContent(
+        controller = controller,
+        feedback = feedback,
+        actions = actions,
+        activity = activity,
+    )
+}
+
+/**
+ * W1 图库台窗口的精确内部内容树（`DefaultWindowContainer` 面板内的同一棵
+ * 组合）。本组合不读取任何 Spatial SDK CompositionLocal（navigator /
+ * haptic / audio 等），因此 JVM 截图测试可以用 Robolectric + Roborazzi 直接
+ * 渲染：测试喂入真实 [TraceSessionController] 样例状态，动作集合用
+ * navigator=null 的真实 [TraceActions]（或空回调路径），[activity] 为 null
+ * 时 SAF / 权限 / 设置通道全部安全降级。生产调用点 [TraceDeskRoot] 的行为
+ * 与抽取前完全一致。
+ */
+@Composable
+internal fun TraceDeskContent(
+    controller: TraceSessionController,
+    feedback: TraceFeedback,
+    actions: TraceActions,
+    activity: LaunchActivity?,
+) {
+    val state by controller.state.collectAsState()
+    val copy = controller.copy
     val opaque = state.settings.reduceTransparency
 
     Box(

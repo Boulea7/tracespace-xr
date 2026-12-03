@@ -116,6 +116,13 @@ internal fun ConsoleContent(
     feedback: TraceFeedback,
     actions: TraceActions,
     onClose: () -> Unit,
+    /**
+     * Initial vertical scroll offset in pixels. Production always uses the
+     * default 0 (top of the console); the JVM store screenshot tests pass a
+     * tuned offset to frame the ink-color / line-art section that sits below
+     * the fold of the real 620x720dp default window.
+     */
+    initialScrollPx: Int = 0,
 ) {
     val state by controller.state.collectAsState()
     val copy = controller.copy
@@ -184,7 +191,7 @@ internal fun ConsoleContent(
                 opaque = opaque,
             )
             .padding(TraceTokens.WindowPadding)
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(rememberScrollState(initial = initialScrollPx))
             .onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 when (event.key) {

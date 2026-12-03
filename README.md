@@ -15,15 +15,13 @@
 
 | 1024×1024 赛事方海报 | 2560×1440 功能详情图 |
 | --- | --- |
-| ![临摹台 TraceSpace 1024 方海报与应用图标](store/square-poster-1024.jpg) | ![选图、校准格、三点标定到描图的流程详情图](store/detail-1.jpg) |
+| ![临摹台 TraceSpace 1024 方海报与应用图标](store/square-poster-1024.jpg) | ![带「示意」徽标的 MR 描图合成详情图：三点 L 角标定与银杏线稿投影（程序合成，非真机截图）](store/detail-1.jpg) |
 
-> 以上为 `tools/make_poster.py` 用 Pillow 渲染的品牌 mock（W1 图库 + W2 控制台
-> 双窗）与当前应用图标；图标源 `store/source/icon-source-1024.png` 由
+> 宽海报与方海报由 `tools/make_poster.py` 用 Pillow + 捆绑 OFL 字体排版，海报内嵌界面帧是 Roborazzi + Robolectric 在 JVM 渲染的**真实 Compose 图库帧** `store/screens/real-library-zh.png`（非头显截图，整帧 contain 取景不裁切），方海报同时嵌入当前 `store/icon-1024.jpg`。图标源 `store/source/icon-source-1024.png` 由
 > `tools/draw_icon_source.py` 手绘（白色玻璃描图纸 + Jade 圆内三角 + 三点标定
 > 圆点），经 `tools/make_icon.py` 生成 R1001 三层图标与 `store/icon-1024.jpg`。
-> 参赛冻结前将把 `store/detail-1.jpg` 等替换 / 补充为 PICO Space Pro 真机
-> 2560×1440 截图（MR 描图 hook、选图、A4 校准页、三点标定、双窗），清单见
-> [`store/README.md`](store/README.md)。
+> 上表右栏 `store/detail-1.jpg` 是 `tools/make_mr_composite.py` 产出的程序合成 MR 示意图（常驻中英「示意 / Illustration」徽标，非真机截图；母版 `store/detail-mr-tracing.jpg`，纸面 / 纹理来源台账见 [`store/source/PAPER_SOURCES.md`](store/source/PAPER_SOURCES.md)）；上传详情组共 7 张，`detail-2..7` 由 `tools/make_detail_series.py` 从六张真实 JVM Compose 帧 `store/screens/real-*.png` 取景生成，叙事顺序、尺寸与再生命令见 [`store/README.md`](store/README.md)。
+> 参赛冻结前仍需补拍 PICO Space Pro 真机 2560×1440 截图（MR 描图 hook、选图、A4 校准页、三点标定、W1+W2 双窗）替换 / 补充合成槽位，清单见 [`store/README.md`](store/README.md) 末尾的设备里程碑。
 
 ## 当前进度
 
@@ -38,7 +36,7 @@
 - [x] **`TracePaperStage` Stage 声明与 HUD 外壳**：`TraceApp` 注册 `Stage(id="TracePaperStage", immersion=Immersion(0,0,100))`，`PaperStageScreen` 含状态徽标 / 角点进度 / 状态文案、120 dp 四角 Jade 准星、底部 556 dp 玻璃 HUD（打开控制台 / 退出舞台，均 60 dp）与返回路由；Stage 可由 W2「进入 MR 舞台」打开
 - [ ] vendored 标定内核（MIT 快照已入库 `third_party/tracing-kernel/`，`THIRD_PARTY_NOTICES.md` 已登记 commit `564f960`）与 `TracePaperStage` 真实 PlaneTracking / HMD / CalibrationMachine 运行时、米制投影叠加、100 mm 精度与 30 分钟 soak 的真机联调（Day6–10 设备里程碑；当前环境用户正在使用头显，禁止 adb 写操作）
 - [ ] 16 张原创线稿 SVG / VectorDrawable / catalog 母版三处齐备、真机验收截图替换品牌 mock 海报与 30 分钟 soak
-- [ ] 仓库推送到 GitHub 并冻结 40 位 commit SHA（当前仅本地 4 个提交，任务约束本轮不 push）
+- [ ] 仓库推送到 GitHub 并冻结 40 位 commit SHA（2026-12-04 实测本地 main 共 9 个提交、无 remote；本轮约束不 push）
 
 ## 领域核心（`app/src/main/kotlin/io/github/boulea7/tracespace/core`）
 
@@ -58,7 +56,7 @@
 | `Library.kt` | 16 张原创线稿权威目录（id / 中英名 / 分类 / Apache-2.0）与图库增删规则（内置不可删） |
 | `SessionReducer.kt` | `TraceIntent` + `TraceSessionReducer`：clamp 不变量、锁定守卫（锁定后仅隐藏 / 解锁可用）、标定状态迁移、参考与窗口生命周期 |
 
-测试位于 `app/src/test/kotlin/io/github/boulea7/tracespace/`（13 个测试类，96 个用例），覆盖关键路径与边界：跨天聚合 / 连续天数、暂停恢复计时、主文件损坏从 `.bak` 恢复、主备皆坏隔离、高 schemaVersion、clamp 与锁定、五类标定错误、几何边界值与**索引网格多三角形覆盖遍历**（首三角形退化 / 点仅落在第二三角形 / 法向偏移容差）、codec 往返与坏 JSON 回退，以及双语键齐全性（`TraceCopyCompletenessTest`）与校准页 100 mm = 1181 px 几何常量（`CalibrationSheetSpecTest`）。
+测试位于 `app/src/test/kotlin/io/github/boulea7/tracespace/`：13 个纯 JVM 测试类共 96 个用例，另有 `screenshot/StoreScreenScreenshotTest` 6 个 Roborazzi + Robolectric JVM 真实 Compose 帧用例（`app/build/test-results/testDebugUnitTest` XML 汇总合计 14 个测试类 102 tests / 0 failures / 0 errors / 0 skipped）。覆盖关键路径与边界：跨天聚合 / 连续天数、暂停恢复计时、主文件损坏从 `.bak` 恢复、主备皆坏隔离、高 schemaVersion、clamp 与锁定、五类标定错误、几何边界值与**索引网格多三角形覆盖遍历**（首三角形退化 / 点仅落在第二三角形 / 法向偏移容差）、codec 往返与坏 JSON 回退，以及双语键齐全性（`TraceCopyCompletenessTest`）与校准页 100 mm = 1181 px 几何常量（`CalibrationSheetSpecTest`）。
 
 ## 构建与测试
 
@@ -74,7 +72,7 @@ ANDROID_HOME=$HOME/Library/Android/sdk \
 ./gradlew --offline assembleDebug testDebugUnitTest
 ```
 
-最近一次验证（JDK 21，离线，2026-12-04 评审修复轮）：`assembleDebug`、`assembleRelease` 与 `testDebugUnitTest`（强制重跑）均 `BUILD SUCCESSFUL`，13 个测试类 96 tests / 0 failures / 0 errors；Python 工具套件（含 Pillow 的 VibeLab starter venv）`unittest discover -s tools` 66 tests OK，`tools/make_icon.py --check` 输出 `check: OK`（FAIL=0 WARN=0，最小边距 15.1% PASS）；`python3 -I tools/vibelab_check.py` 汇总 **PASS 21 · WARN 0 · FAIL 0**（含新 release APK 的 zipalign -P 16 与 16 KB ELF 对齐）。
+最近一次测试结果以 `app/build/test-results/testDebugUnitTest` XML 为准（结果时间 2026-12-04 06:32，真实界面评审轮）：`testDebugUnitTest` 共 14 个测试类 102 tests / 0 failures / 0 errors / 0 skipped，其中 13 个纯 JVM 类 96 例（领域核心、几何、标定状态机、存储 / codec、练习计时统计、双语键齐全性、校准页 100 mm = 1181 px 常量），另 6 例为 `StoreScreenScreenshotTest` 的 Roborazzi + Robolectric 真实 Compose 界面帧；同轮 JDK 21 离线 `assembleDebug`、`assembleRelease` 与 `testDebugUnitTest`（强制重跑）均 `BUILD SUCCESSFUL`。Python 工具套件在含 Pillow 的 VibeLab starter venv 下 `unittest discover -s tools` 共 66 tests OK；`tools/make_icon.py --check` 实测输出 `check: OK`（FAIL=0 WARN=0，最小边距 15.1% PASS，R1001 内切圆 alpha=255 红线通过）。本次就绪度文档刷新复跑 `python3 -I tools/vibelab_check.py`（checker v1.2.0）汇总 **PASS 26 · WARN 1 · FAIL 0**、退出码 0：APK 体积 24.29 MiB、zipalign -P 16 与 16 KB ELF 对齐均 PASS，唯一 WARN 为 release APK 构建时效（APK 建于 2026-12-04 06:33，早于其后的文档提交；下一阶段统一重跑 `./gradlew assembleRelease` 并复跑检查器后消除）。
 
 ## 窗口与界面结构
 

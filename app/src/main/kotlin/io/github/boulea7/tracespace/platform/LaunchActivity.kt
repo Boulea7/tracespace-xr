@@ -12,8 +12,23 @@ import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
+import com.pico.spatial.ui.platform.containers.closeStage
+import com.pico.spatial.ui.platform.containers.closeWindowContainer
+import io.github.boulea7.tracespace.core.TraceIntent
 import io.github.boulea7.tracespace.state.TraceSessionController
 import com.pico.spatial.ui.platform.stub.SpatialLaunchActivity
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+
+/**
+ * 选择器结果：[uri] 非空表示用户选定图片；[cancelled] 区分用户主动取消
+ * （RESULT_CANCELED / 选择器返回 null）与启动失败（启动异常时 Activity
+ * 已直接调用 [TraceSessionController.onPickerLaunchFailed]）。
+ */
+data class PickerResult(val uri: Uri?, val cancelled: Boolean)
 
 /**
  * TraceSpace 唯一 Spatial 入口 Activity（PICO Spatial SDK 6.3.4
@@ -22,7 +37,9 @@ import com.pico.spatial.ui.platform.stub.SpatialLaunchActivity
  *
  * 职责：
  * 1. 注册 Android 13+ [OnBackInvokedCallback]，把系统返回 / 手柄 B / Esc
- *    统一交给 [TraceSessionController.handleBack]（确认框 → W1 路由栈 → 根页 finish）；
+ *    按优先级统一路由：W2 控制台开着先关 W2（Context 扩展 closeWindowContainer）
+ *    → Stage 开着先关 Stage → 否则交给 [TraceSessionController.handleBack]
+ *    （确认框 → W1 下钻栈 → 根 Tab 回图库 → 图库根页 finish）；
  * 2. 托管 SAF 选图（ACTION_OPEN_DOCUMENT，image 类型，含 U 盘 / 文档提供方）、
  *    GazeDrop 收件目录定位（EXTRA_INITIAL_URI 指向 primary:Download/GazeDrop）
  *    与 com.picovr.permission.SPATIAL_DATA 运行时请求；Compose 屏幕通过
@@ -35,11 +52,14 @@ class LaunchActivity : SpatialLaunchActivity() {
 
     private var backCallback: OnBackInvokedCallback? = null
 
+    /** 仅用于返回路由里关闭 Stage 的短协程；onDestroy 取消。 */
+    private val backScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
     private var imagePicker: ActivityResultLauncher<Array<String>>? = null
-    private var imageCallback: ((Uri?) -> Unit)? = null
+    private var imageCallback: ((PickerResult) -> Unit)? = null
 
     private var gazePicker: ActivityResultLauncher<Intent>? = null
-    private var gazeCallback: ((Uri?) -> Unit)? = null
+    private var gazeCallback: ((PickerResult) -> Unit)? = null
 
     private var permissionLauncher: ActivityResultLauncher<String>? = null
     private var permissionCallback: ((Boolean) -> Unit)? = null
@@ -50,12 +70,15 @@ class LaunchActivity : SpatialLaunchActivity() {
         imagePicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             val callback = imageCallback
             imageCallback = null
-            callback?.invoke(uri)
+            // OpenDocument 在用户取消时回调 null；启动失败走 launch() catch 分支。
+            callback?.invoke(PickerResult(uri = uri, cancelled = uri == null))
         }
         gazePicker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
             val callback = gazeCallback
             gazeCallback = null
-            callback?.invoke(result.data?.data)
+            val uri = result.data?.data
+            val cancelled = result.resultCode != android.app.Activity.RESULT_OK || uri == null
+            callback?.invoke(PickerResult(uri = uri, cancelled = cancelled))
         }
         permissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             val callback = permissionCallback
@@ -106,11 +129,15 @@ class LaunchActivity : SpatialLaunchActivity() {
         }
     }
 
-    /** 拉起系统 SAF 图片选择器；[onResult] 主线程一次性回调（取消为 null）。 */
-    fun pickImage(onResult: (Uri?) -> Unit) {
+    /**
+     * 拉起系统 SAF 图片选择器；[onResult] 主线程一次性回调。
+     * 用户取消回调 [PickerResult.cancelled]=true 且 uri=null（UI 直接 no-op）；
+     * 启动异常在 catch 中直接上报 [TraceSessionController.onPickerLaunchFailed]。
+     */
+    fun pickImage(onResult: (PickerResult) -> Unit) {
         val launcher = imagePicker
         if (launcher == null) {
-            onResult(null)
+            onResult(PickerResult(uri = null, cancelled = true))
             return
         }
         imageCallback = onResult
@@ -119,7 +146,7 @@ class LaunchActivity : SpatialLaunchActivity() {
         } catch (_: Throwable) {
             imageCallback = null
             TraceSessionController.shared.onPickerLaunchFailed()
-            onResult(null)
+            onResult(PickerResult(uri = null, cancelled = false))
         }
     }
 
@@ -127,10 +154,10 @@ class LaunchActivity : SpatialLaunchActivity() {
      * 拉起 SAF 并尝试把初始位置设为 `Download/GazeDrop`
      * （提供方不接受 EXTRA_INITIAL_URI 时正常打开，用户手动进入即可）。
      */
-    fun pickGazeDrop(onResult: (Uri?) -> Unit) {
+    fun pickGazeDrop(onResult: (PickerResult) -> Unit) {
         val launcher = gazePicker
         if (launcher == null) {
-            onResult(null)
+            onResult(PickerResult(uri = null, cancelled = true))
             return
         }
         gazeCallback = onResult
@@ -152,7 +179,7 @@ class LaunchActivity : SpatialLaunchActivity() {
         } catch (_: Throwable) {
             gazeCallback = null
             TraceSessionController.shared.onPickerLaunchFailed()
-            onResult(null)
+            onResult(PickerResult(uri = null, cancelled = false))
         }
     }
 
@@ -172,7 +199,26 @@ class LaunchActivity : SpatialLaunchActivity() {
     private fun registerBackCallback() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
         val callback = OnBackInvokedCallback {
-            val handled = TraceSessionController.shared.handleBack()
+            val controller = TraceSessionController.shared
+            // 双窗场景优先级（SPEC §8 等价表）：W2 调整控制台开着时，
+            // B/系统返回只关 W2，不 finish 整个 Activity（W1 保留）。
+            if (controller.value.consoleOpen) {
+                runCatching {
+                    closeWindowContainer(
+                        TraceSessionController.CONSOLE_WINDOW_ID,
+                        TraceSessionController.CONSOLE_WINDOW_ID,
+                    )
+                }
+                controller.setConsoleOpen(false)
+                return@OnBackInvokedCallback
+            }
+            // MR Stage 打开时：返回只关 Stage，不退出应用。
+            if (controller.value.stageOpen) {
+                backScope.launch { runCatching { closeStage() } }
+                controller.dispatch(TraceIntent.ExitStage)
+                return@OnBackInvokedCallback
+            }
+            val handled = controller.handleBack()
             if (!handled) finish()
         }
         backCallback = callback
@@ -198,6 +244,7 @@ class LaunchActivity : SpatialLaunchActivity() {
                 backCallback = null
             }
         }
+        backScope.cancel()
         imageCallback = null
         gazeCallback = null
         permissionCallback = null

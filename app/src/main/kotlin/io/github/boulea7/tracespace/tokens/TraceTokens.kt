@@ -60,9 +60,11 @@ object TraceTokens {
     val IconButtonSize: Dp = 60.dp
     val ButtonMinHeight: Dp = 60.dp
 
-    // 窗口 / 第二窗口尺寸（SPEC §6）
+    // 窗口 / 第二窗口尺寸（SPEC §6）。W1 默认高度按评审纵向预算重排提到 820 dp
+    // （Manifest pico.spatial.windowcontainer.defaultsize 同步），保证默认尺寸下
+    // 图库网格在压缩铬件后仍有充足可见行数；用户仍可自由缩放窗口。
     val MainWindowDefaultWidth: Dp = 1120.dp
-    val MainWindowDefaultHeight: Dp = 680.dp
+    val MainWindowDefaultHeight: Dp = 820.dp
     val ConsoleWidth: Dp = 620.dp
     val ConsoleHeight: Dp = 720.dp
     val ConsoleMinWidth: Dp = 480.dp

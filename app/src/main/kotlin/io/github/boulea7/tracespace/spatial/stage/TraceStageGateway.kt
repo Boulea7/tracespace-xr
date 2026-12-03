@@ -12,9 +12,11 @@ import kotlinx.coroutines.CancellationException
 /**
  * Stage 打开的唯一入口（SPEC §5.1 / §6）。
  *
- * 当前空间界面步骤只落地 W1 + W2；`TracePaperStage` 的 Stage 声明与三点跟踪
- * 运行时在后续 Stage 集成步骤加入 app 图。本网关把权限之后的打开动作与
- * SDK 异常分类（SecurityException → 权限；LinkageError → 系统无空间跟踪；
+ * `TracePaperStage` 已在 `ui/TraceApp.kt` 的 app 图中声明
+ * （`Stage(id = STAGE_ID, immersion = Immersion(0,0,100))`），Stage 内容为
+ * 开口准星 + 标定 HUD 外壳；PlaneTracking / 三点取点 / 米制叠加运行时
+ * 仍在后续 Stage 集成步骤接入。本网关把权限之后的打开动作与 SDK 异常分类
+ * （SecurityException → 权限；LinkageError → 系统无空间跟踪；
  * 其他 → 暂不可用）集中在一处，UI 只消费 [StageOpenOutcome] 并映射双语错误条。
  */
 sealed interface StageOpenOutcome {

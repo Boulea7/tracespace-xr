@@ -67,7 +67,9 @@ object TraceSessionReducer {
         is TraceIntent.SetLanguage -> state.copy(
             language = intent.language,
             settings = state.settings.copy(language = intent.language),
-            statusKey = TraceStatusKey.LANGUAGE_SWITCHED,
+            // 不把 LANGUAGE_SWITCHED 写入持久状态行：语言确认是一次性轻提示，
+            // 由控制器 noticeToken 驱动短时 Toast；这里保留当前状态键，
+            // 底部状态条 / W2 状态卡会以新语言重新解析同一句状态。
         )
 
         is TraceIntent.UpdateSettings -> state.copy(

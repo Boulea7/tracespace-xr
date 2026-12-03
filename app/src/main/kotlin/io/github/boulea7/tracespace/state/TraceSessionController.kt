@@ -25,7 +25,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /** W1 主窗口内的一级路由（校准页 / 设置是 W1 内路由，不是新窗口，SPEC §6）。 */
-enum class DeskRoute { LIBRARY, CALIBRATION, SETTINGS }
+enum class DeskRoute { LIBRARY, CALIBRATION, SETTINGS, PRIVACY }
 
 /** Stage 打开结果到错误态的映射（SPEC §5.1.3 SDK 异常分类）。 */
 enum class StageError { NEED_PERMISSION, NO_TRACKING, UNAVAILABLE }
@@ -58,6 +58,10 @@ class TraceSessionController {
     val reduceMotion: Boolean get() = value.settings.reduceMotion
 
     // ---- W1 导航与返回栈 ----
+    // 三个 DeskRoute 根目的地（图库 / 校准页 / 设置）是平级 Tab：根切换直接
+    // 替换 route 并清空返回栈，与 vibelab-starter 已验证的 handleSpatialBackNavigation
+    // 一致——非图库根页 Back 回图库，图库根页 Back 返回 false 由 Activity finish。
+    // 只有真正的下钻页（如设置 → 隐私政策）才经 openSubRoute 压栈。
     var route by mutableStateOf(DeskRoute.LIBRARY)
         private set
     private val backStack = mutableStateListOf<DeskRoute>()
@@ -215,7 +219,15 @@ class TraceSessionController {
 
     fun setConsoleOpen(open: Boolean) = dispatch(TraceIntent.SetConsoleOpen(open))
 
+    /** 平级根目的地切换（顶部齿轮 / 三段 NavTab）：不保留 Tab 间历史。 */
     fun openRoute(target: DeskRoute) {
+        if (route == target) return
+        backStack.clear()
+        route = target
+    }
+
+    /** 真正的下钻导航（设置 → 隐私政策等）：把当前根页压栈，Back 逐级返回。 */
+    fun openSubRoute(target: DeskRoute) {
         if (route == target) return
         backStack.add(route)
         route = target
@@ -223,7 +235,7 @@ class TraceSessionController {
 
     /**
      * Android 13+ OnBackInvokedCallback / 手柄 B / Esc 的统一入口。
-     * @return true 表示应用内已处理；false 表示根页，Activity 应 finish。
+     * @return true 表示应用内已处理；false 表示图库根页，Activity 应 finish。
      */
     fun handleBack(): Boolean {
         if (removeConfirm != null) {

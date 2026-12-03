@@ -4,7 +4,7 @@
 CC0-1.0 或宽松许可（MIT / ISC / Apache-2.0）。**不包含**任何对标应用的云库
 图片、角色线稿、商标或第三方音频。许可证据与来源 commit 在本文件逐件登记。
 
-最后更新：2026-12-04（空间界面步骤）。
+最后更新：2026-12-04（评审修复轮：TraceSpace 品牌图标 / 海报重生成、Apache-2.0 LICENSE 与 MIT 内核台账）。
 
 ## 1. 音频
 
@@ -32,8 +32,18 @@ CC0-1.0 或宽松许可（MIT / ISC / Apache-2.0）。**不包含**任何对标�
   24 dp viewport、1.8–2 dp 圆角描边，随产品代码以 **Apache-2.0** 发布。
   不使用 emoji 作为图标；不复制任何第三方图标包。
 - 启动器三层 1024 图标（`app/src/main/res/drawable/icon_3d_layer_*.png`、
-  `icon_3d_sdf_*.png`、`mipmap-xxxhdpi/ic_spatial_launcher.png`）由仓库
-  `tools/make_icon.py` 生成（VibeLab Starter 工具链，项目自有）。
+  `icon_3d_sdf_*.png`、`mipmap-xxxhdpi/ic_spatial_launcher.png`）与
+  `store/icon-1024.jpg` 由仓库 `tools/make_icon.py`（VibeLab Starter 工具链，
+  项目自有并按 TraceSpace 品牌参数运行）从原创品牌母题
+  `store/source/tracespace-ginkgo-1024.png`（宣纸暖白 `#F7F4EC` 银杏叶 +
+  Jade `#1B6458` 叶脉，项目原创，Apache-2.0）以 `--accent '#1B6458'`
+  生成；`tools/make_icon.py --check` 结果 `check: OK`、FAIL=0 WARN=0，
+  标记最小边距 15.1% PASS，R1001 内切圆 alpha=255 红线通过。旧模板四瓣星光
+  源 `store/source/icon-source-1024.png` 仅留档，不再使用。
+- `store/poster-2560x1440.jpg`、`store/detail-1.jpg`、
+  `store/square-poster-1024.jpg` 由 `tools/make_poster.py` 以 TraceSpace
+  色板与原创 W1 图库 + W2 控制台 mock 重生成（无 Hello Space / 模板仓链接）；
+  当前为品牌生成图，提交冻结前将替换 / 补充为真机 2560×1440 截图。
 - 图库 16 张线稿在当前界面步骤由 `ui/art/BundledLineArt.kt` 的 Compose Canvas
   程序化原创绘制（植物 / 动物 / 风景 / 器物 / 纹样 / 趣味共 16 个母题），
   随产品代码 Apache-2.0。权威矢量母版 `artwork/lineart/<id>.svg` 与
@@ -59,9 +69,12 @@ CC0-1.0 或宽松许可（MIT / ISC / Apache-2.0）。**不包含**任何对标�
   配置的 PICO 制品镜像拉取，**不提交 SDK 二进制**；前置条件见 README。
 - 标定数学 / 严格失效语义对齐 MIT 参考实现
   `pico-space-pro-kit/examples/tracing-table` 与 `examples/spatial-measure`
-  （快照 commit `564f960`，Copyright (c) 2026 Boulea7）。vendored 内核原件、
-  修改点与版权声明将在 vendoring 步骤写入 `THIRD_PARTY_NOTICES.md`；
-  当前 `core/` 包为按 SPEC §7.3 冻结公式重写的纯 Kotlin 实现并配 JVM 测试。
+  （上游快照 commit `564f960658dfb8496219bfaf56e196412d5e2b40`，
+  Copyright (c) 2026 Boulea7）。MIT 许可文本与原样冻结的参考快照已入库于
+  `third_party/tracing-kernel/`（`LICENSE-MIT` + `upstream/`），完整来源、
+  文件清单与移植计划见根目录 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)。
+  当前 `core/` 包为按 SPEC §7.3 冻结公式重写的纯 Kotlin 实现并配 96 个 JVM
+  测试；`CalibrationRules.coversPoint` 已按冻结语义遍历全部索引三角形。
 - 构建工具链（AGP / Kotlin / AndroidX / JUnit / org.json）许可均为
   Apache-2.0 / MIT / EPL 等宽松许可，见各依赖上游。
 

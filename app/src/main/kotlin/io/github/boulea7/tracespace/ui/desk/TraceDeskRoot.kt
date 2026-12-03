@@ -11,8 +11,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -22,7 +26,9 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -32,6 +38,7 @@ import com.pico.spatial.ui.design.icons.PicoIcons
 import com.pico.spatial.ui.design.icons.filled.Gear
 import com.pico.spatial.ui.design.icons.filled.Grid
 import io.github.boulea7.tracespace.core.CalibrationStatus
+import io.github.boulea7.tracespace.core.TraceStatusKey
 import io.github.boulea7.tracespace.platform.LaunchActivity
 import io.github.boulea7.tracespace.state.DeskRoute
 import io.github.boulea7.tracespace.state.StageError
@@ -49,6 +56,11 @@ import io.github.boulea7.tracespace.ui.components.TraceIcons
 import io.github.boulea7.tracespace.ui.art.BundledArt
 import io.github.boulea7.tracespace.ui.rememberTraceActions
 import io.github.boulea7.tracespace.ui.rememberTraceFeedback
+import kotlinx.coroutines.delay
+
+/** 语言切换轻提示可见时长（ms）与距窗口底部偏移（dp，避开底部状态条与 Dock）。 */
+private const val LANGUAGE_NOTICE_VISIBLE_MS = 2400L
+private val LANGUAGE_NOTICE_BOTTOM = 88.dp
 
 /**
  * W1 图库台主窗口根组合（SPEC §6 主 Planar 窗口）。
@@ -84,7 +96,9 @@ fun TraceDeskRoot(controller: TraceSessionController) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(TraceTokens.WindowPadding)
+                // 玻璃面铺满窗口容器（圆角由 traceGlassSurface 的 clip 处理，
+                // 容器 material 背景只在圆角外可见）；内容统一用内层
+                // WindowPadding=24 留白，消除旧版外层 + 内层双重 24dp 纵向占用。
                 .traceGlassSurface(
                     shape = RoundedCornerShape(TraceTokens.RadiusWindow),
                     fill = TraceTokens.GlassWindow,
@@ -105,49 +119,55 @@ fun TraceDeskRoot(controller: TraceSessionController) {
             DeskNavTabs(controller = controller, feedback = feedback)
 
             // ---- 反馈条堆叠（错误 / 恢复；不遮挡主流程）----
-            Column(verticalArrangement = Arrangement.spacedBy(TraceTokens.Space8)) {
-                controller.recoveryKey?.let { key ->
-                    TraceErrorBanner(
-                        message = copy.status(key, null),
-                        dismissDescription = copy.close,
-                        onDismiss = controller::dismissRecovery,
-                        tone = TraceTone.OK,
-                    )
-                }
-                if (controller.importFailed) {
-                    TraceErrorBanner(
-                        message = copy.importErrorUnreadable,
-                        dismissDescription = copy.close,
-                        onDismiss = controller::dismissImportError,
-                    )
-                }
-                if (controller.pickerFailed) {
-                    TraceErrorBanner(
-                        message = copy.importPickerFailed,
-                        dismissDescription = copy.close,
-                        onDismiss = controller::dismissImportError,
-                    )
-                }
-                controller.stageError?.let { error ->
-                    val message = when (error) {
-                        StageError.NEED_PERMISSION -> copy.permissionDenied
-                        StageError.NO_TRACKING -> copy.stageNoTracking
-                        StageError.UNAVAILABLE -> copy.stageUnavailable
+            val recoveryKey = controller.recoveryKey
+            val showImportError = controller.importFailed
+            val showPickerError = controller.pickerFailed
+            val stageError = controller.stageError
+            if (recoveryKey != null || showImportError || showPickerError || stageError != null) {
+                Column(verticalArrangement = Arrangement.spacedBy(TraceTokens.Space8)) {
+                    recoveryKey?.let { key ->
+                        TraceErrorBanner(
+                            message = copy.status(key, null),
+                            dismissDescription = copy.close,
+                            onDismiss = controller::dismissRecovery,
+                            tone = TraceTone.OK,
+                        )
                     }
-                    TraceErrorBanner(
-                        message = message,
-                        dismissDescription = copy.close,
-                        onDismiss = controller::dismissStageError,
-                        actionText = if (error == StageError.NEED_PERMISSION) copy.openSystemSettings else copy.retry,
-                        onAction = {
-                            if (error == StageError.NEED_PERMISSION) {
-                                activity?.openApplicationDetailsSettings()
-                            } else {
-                                controller.dismissStageError()
-                                actions.launchStage()
-                            }
-                        },
-                    )
+                    if (showImportError) {
+                        TraceErrorBanner(
+                            message = copy.importErrorUnreadable,
+                            dismissDescription = copy.close,
+                            onDismiss = controller::dismissImportError,
+                        )
+                    }
+                    if (showPickerError) {
+                        TraceErrorBanner(
+                            message = copy.importPickerFailed,
+                            dismissDescription = copy.close,
+                            onDismiss = controller::dismissImportError,
+                        )
+                    }
+                    stageError?.let { error ->
+                        val message = when (error) {
+                            StageError.NEED_PERMISSION -> copy.permissionDenied
+                            StageError.NO_TRACKING -> copy.stageNoTracking
+                            StageError.UNAVAILABLE -> copy.stageUnavailable
+                        }
+                        TraceErrorBanner(
+                            message = message,
+                            dismissDescription = copy.close,
+                            onDismiss = controller::dismissStageError,
+                            actionText = if (error == StageError.NEED_PERMISSION) copy.openSystemSettings else copy.retry,
+                            onAction = {
+                                if (error == StageError.NEED_PERMISSION) {
+                                    activity?.openApplicationDetailsSettings()
+                                } else {
+                                    controller.dismissStageError()
+                                    actions.launchStage()
+                                }
+                            },
+                        )
+                    }
                 }
             }
 
@@ -167,6 +187,10 @@ fun TraceDeskRoot(controller: TraceSessionController) {
                         controller = controller,
                         feedback = feedback,
                     )
+                    DeskRoute.PRIVACY -> PrivacyScreen(
+                        controller = controller,
+                        feedback = feedback,
+                    )
                 }
             }
 
@@ -174,6 +198,46 @@ fun TraceDeskRoot(controller: TraceSessionController) {
                 statusText = copy.status(state.statusKey, state.statusArg),
                 status = state.calibrationStatus,
             )
+        }
+
+        // ---- 语言切换一次性轻提示（noticeToken 驱动；不占用持久状态行）----
+        var languageNotice by remember { mutableStateOf<String?>(null) }
+        LaunchedEffect(controller.noticeToken) {
+            if (controller.noticeToken == 0) return@LaunchedEffect
+            languageNotice = controller.copy.status(TraceStatusKey.LANGUAGE_SWITCHED, null)
+            delay(LANGUAGE_NOTICE_VISIBLE_MS)
+            languageNotice = null
+        }
+        languageNotice?.let { message ->
+            Row(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = LANGUAGE_NOTICE_BOTTOM)
+                    .clip(RoundedCornerShape(TraceTokens.RadiusToast))
+                    .traceGlassSurface(
+                        shape = RoundedCornerShape(TraceTokens.RadiusToast),
+                        fill = TraceTokens.GlassChromeStrong,
+                        opaque = opaque,
+                        elevation = 4.dp,
+                    )
+                    .padding(horizontal = TraceTokens.CardPadding, vertical = TraceTokens.Space12)
+                    .semantics { liveRegion = LiveRegionMode.Polite },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(TraceTokens.Space8),
+            ) {
+                Icon(
+                    imageVector = TraceIcons.Check,
+                    contentDescription = null,
+                    tint = TraceTokens.Jade,
+                    modifier = Modifier.size(20.dp),
+                )
+                Text(
+                    text = message,
+                    fontSize = TraceTokens.MetaSize,
+                    fontWeight = TraceTokens.StrongWeight,
+                    color = TraceTokens.TextPrimary,
+                )
+            }
         }
 
         // ---- 移除导入图确认模态（最上层；返回键优先关闭）----
@@ -205,7 +269,7 @@ private fun DeskTopBar(
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(TraceTokens.Space12),
+        horizontalArrangement = Arrangement.spacedBy(TraceTokens.GapMin),
     ) {
         // 品牌标记：Jade 柔底砖 + 银杏线稿。
         Box(
@@ -269,7 +333,7 @@ private fun DeskNavTabs(controller: TraceSessionController, feedback: TraceFeedb
     val copy = controller.copy
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(TraceTokens.Space12),
+        horizontalArrangement = Arrangement.spacedBy(TraceTokens.GapMin),
     ) {
         NavTab(
             label = copy.navLibrary,

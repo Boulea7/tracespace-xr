@@ -40,7 +40,8 @@ fun InkSwatchRow(
 ) {
     Row(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(TraceTokens.Space12),
+        // 相邻可点色板间距遵守 GapMin=16dp（每个色板本身 60dp 热区）。
+        horizontalArrangement = Arrangement.spacedBy(TraceTokens.GapMin),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         InkColor.entries.forEach { ink ->

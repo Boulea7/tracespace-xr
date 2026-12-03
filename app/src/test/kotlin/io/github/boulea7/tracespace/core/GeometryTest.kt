@@ -123,6 +123,30 @@ class GeometryTest {
     }
 
     @Test
+    fun coverageTraversesEveryTriangleOfAnIndexedMesh() {
+        // 单位正方形沿对角线切成两个三角形的索引网格；恢复点 (0.8, 0.8)
+        // 只落在第 2 个三角形内，第 1 个三角形远离该点。旧实现只求交
+        // triangles.first()，会把真实平面网格上的恢复误判为 POINTS_NOT_COVERED。
+        val first = Triangle(Vec3(0f, 0f, 0f), Vec3(1f, 0f, 0f), Vec3(0f, 1f, 0f))
+        val second = Triangle(Vec3(1f, 0f, 0f), Vec3(1f, 1f, 0f), Vec3(0f, 1f, 0f))
+        val mesh = listOf(first, second)
+
+        assertTrue(CalibrationRules.coversPoint(Vec3(0.8f, 0.8f, 0f), mesh))
+        // 点落在第 1 个三角形内的既有语义保持。
+        assertTrue(CalibrationRules.coversPoint(Vec3(0.2f, 0.2f, 0f), mesh))
+        // 网格之外 / 离面超容差仍判不覆盖。
+        assertFalse(CalibrationRules.coversPoint(Vec3(1.5f, 1.5f, 0f), mesh))
+        assertFalse(CalibrationRules.coversPoint(Vec3(0.8f, 0.8f, 0.003f), mesh))
+        // 法线仍取自第一个三角形：把第一个三角形换成退化片时整体判 false，
+        // 即使第二个三角形有效（与冻结内核「只用第一个 Patch 求法线」一致）。
+        val degenerateFirst = listOf(
+            Triangle(origin, origin, x),
+            second,
+        )
+        assertFalse(CalibrationRules.coversPoint(Vec3(0.8f, 0.8f, 0f), degenerateFirst))
+    }
+
+    @Test
     fun poseFreshnessBoundaries() {
         assertFalse(CalibrationRules.isFreshPose(null, 500L))
         assertTrue(CalibrationRules.isFreshPose(200L, 500L))   // age 300 exactly

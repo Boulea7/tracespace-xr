@@ -79,6 +79,24 @@ object TraceIcons {
         }
     }
 
+    /** 盾牌（隐私政策 / 数据说明）。 */
+    val Shield: ImageVector by lazy {
+        builder("TraceShield") {
+            strokePath(lineWidth = 1.9f) {
+                moveTo(12f, 3f)
+                lineTo(19f, 5.6f)
+                lineTo(19f, 11.2f)
+                curveTo(19f, 15.4f, 16.2f, 18.6f, 12f, 20.6f)
+                curveTo(7.8f, 18.6f, 5f, 15.4f, 5f, 11.2f)
+                lineTo(5f, 5.6f)
+                close()
+                moveTo(8.6f, 12f)
+                lineTo(11f, 14.4f)
+                lineTo(15.6f, 9.6f)
+            }
+        }
+    }
+
     /** 独立窗口 / 控制台。 */
     val Console: ImageVector by lazy {
         builder("TraceConsole") {

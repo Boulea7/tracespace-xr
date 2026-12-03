@@ -180,31 +180,44 @@ object CalibrationRules {
     }
 
     /**
-     * 三点覆盖校验（SPEC §5.6）：从待覆盖点沿三角形法向 +5 mm 发射、
-     * 沿 −normal 且射线上限 10 mm 求与三角形的交点；交点与原点距离
-     * ≤ 1 mm 且交点落在三角形内才算覆盖。纯 Kotlin Möller–Trumbore。
+     * 三点覆盖校验（SPEC §5.6）：法向取**第一个三角形**的面法线（与冻结内核
+     * `TraceGeometry.coversPoint` 只用第一个 Patch 求法线一致），从待覆盖点沿
+     * 法向 +5 mm 发射、沿 −normal 且射线上限 10 mm；但求交遍历**全部**三角形
+     * （参考集成把 PICO 平面索引网格展开成几十上百个 Triangle，恢复点可能落在
+     * 任意一个三角形内），取 10 mm 内最近命中；最近交点与原点距离 ≤ 1 mm
+     * 且交点落在该三角形内才算覆盖。纯 Kotlin Möller–Trumbore。
      */
     fun coversPoint(point: Vec3, triangles: List<Triangle>): Boolean {
-        val triangle = triangles.firstOrNull() ?: return false
-        val faceNormal = (triangle.b - triangle.a).cross(triangle.c - triangle.a)
+        val first = triangles.firstOrNull() ?: return false
+        val faceNormal = (first.b - first.a).cross(first.c - first.a)
         val magnitude = faceNormal.length()
         if (!magnitude.isFinite() || magnitude <= 1e-6f) return false
         val normal = faceNormal * (1f / magnitude)
 
         val rayOrigin = point + normal * CalibrationConstants.COVERAGE_OFFSET_M
         val rayDirection = normal * -1f
-        val hit = rayIntersectsTriangle(rayOrigin, rayDirection, triangle, CalibrationConstants.COVERAGE_RAY_LIMIT_M)
-            ?: return false
-        return hit.distanceTo(point) <= CalibrationConstants.COVERAGE_TOLERANCE_M
+
+        var nearest: RayHit? = null
+        for (triangle in triangles) {
+            val hit = rayIntersectsTriangle(
+                rayOrigin, rayDirection, triangle, CalibrationConstants.COVERAGE_RAY_LIMIT_M,
+            ) ?: continue
+            if (nearest == null || hit.t < nearest.t) nearest = hit
+        }
+        val hit = nearest ?: return false
+        return hit.point.distanceTo(point) <= CalibrationConstants.COVERAGE_TOLERANCE_M
     }
 
-    /** 射线与三角形求交；返回命中点（要求 0 ≤ t ≤ [maxDistanceM]），否则 null。 */
+    /** 射线命中点与沿射线的参数 t（方向为单位向量时 t 即原点到命中的距离）。 */
+    private data class RayHit(val point: Vec3, val t: Float)
+
+    /** 射线与三角形求交；返回命中（要求 0 ≤ t ≤ [maxDistanceM]），否则 null。 */
     private fun rayIntersectsTriangle(
         origin: Vec3,
         direction: Vec3,
         triangle: Triangle,
         maxDistanceM: Float,
-    ): Vec3? {
+    ): RayHit? {
         val edge1 = triangle.b - triangle.a
         val edge2 = triangle.c - triangle.a
         val pvec = direction.cross(edge2)
@@ -222,6 +235,6 @@ object CalibrationRules {
 
         val t = edge2.dot(qvec) * invDet
         if (t < 0f || t > maxDistanceM) return null
-        return origin + direction * t
+        return RayHit(origin + direction * t, t)
     }
 }

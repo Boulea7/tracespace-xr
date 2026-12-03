@@ -1,45 +1,48 @@
 # =============================================================================
-# VibeLab Starter — PICO Vibe Lab submission manifest
+# TraceSpace 临摹台 — PICO Vibe Lab / PICO Space Program submission manifest
 # -----------------------------------------------------------------------------
-# This file is read by the official `@picoxr/pico-release-cli-cn` (vibelab.yaml)
-# and by the starter checker `tools/vibelab_check.py` (rules encoded in
-# tools/vibelab_rules.json + docs/VIBELAB_RULES.md, evidence baseline 2026-12-04).
+# Read by the official `@picoxr/pico-release-cli-cn` (vibelab.yaml) and by the
+# repo checker `tools/vibelab_check.py` (rules in tools/vibelab_rules.json +
+# docs/VIBELAB_RULES.md, evidence baseline 2026-12-04).
 #
-# THIS IS A TEMPLATE MANIFEST. Every line marked TODO must be reviewed and filled
-# with YOUR real, truthful information before you submit. The AI tool/model
-# fields are user-visible on Vibe Lab and must describe the actual production
-# toolchain of YOUR fork — never copy the template author's values blindly.
-#
-# The official CLI strips the team-extension keys (build.working_dir, command,
+# Identity, copy, model and capability fields below describe the real
+# TraceSpace project. The team-extension keys (build.working_dir, command,
 # apk_path, abi, min/compile/target_sdk, page_size_kb and the whole `spatial`
-# section); they are consumed by this repo's CI and checker only.
+# section) are consumed by this repo's CI and checker only; the official CLI
+# strips them.
+#
+# Release freeze checklist (before the Space Program submission):
+#   1. create and push the public GitHub repo Boulea7/tracespace-xr;
+#   2. set build.repo_url to that URL (already the intended value) and lock
+#      build.commit_sha to the full 40-char HEAD SHA of the frozen commit
+#      (or let the CLI use local HEAD at submission time);
+#   3. finish the TracePaperStage tracking runtime + real-device 100 mm
+#      precision check and the 30-minute soak report (docs/soak);
+#   4. replace store/detail-1.jpg with real 2560x1440 headset captures
+#      (hook -> pick -> sheet -> 3-point mark -> trace -> dual window).
 # =============================================================================
 
 app:
   # `pico-release-cli add` writes the numeric App ID here after creating the
-  # cloud draft. Leave null for a fresh fork.
+  # cloud draft. Leave null for the first submission.
   id: null
-  # TODO(创作者): 你的作品名称，1-50 字符。模板默认名仅用于演示。
-  name: "Hello Space"
-  # TODO(创作者): 一句话简介，1-80 字符；写清“谁 + 什么场景 + 空间独有能力 + 结果”。
-  slogan: "最小高质量 PICO Spatial Compose 起点：主窗口与第二窗口多窗协同。"
+  name: "临摹台 TraceSpace"
+  slogan: "MR 空间临摹投影台：选图、三点标定，把线稿按真实尺寸投到纸面描红。"
   # 1-1000 字符；Markdown 仅允许 H1-H3、加粗、有序/无序列表、超链接、代码块。
-  # 首行按团队既定口径保留 Space Program 参赛前缀；若不参赛请删除首行
-  # （该前缀位置在官方赛规 PDF/表单中尚未逐字证实，提交前以当期表单/FAQ 为准）。
+  # 首行按团队既定口径保留 Space Program 参赛前缀。
   description: |
     【PICO Space Program 参赛作品】
-    VibeLab Starter 是一个可直接 Fork 的最小高质量 PICO Spatial Compose 模板，已对齐 Vibe Lab 云打包规则：JDK 17、Gradle 8.13、AGP 8.13.x、compile/target SDK 35、minSdk 32、仅 arm64-v8a、16 KB 页对齐、PXRC-Package-R1001 三层图标。
-    - 干净的白色液态玻璃界面，默认简体中文，可一键切换 English
-    - 主窗口 + 独立第二窗口 + 右侧 Subwindow，状态实时同步，演示赛事要求的多窗口能力
-    - 60dp 注视/捏合热区、16dp 控件间距、减少透明度开关、手柄返回拦截、触觉与空间音效反馈
-    - 内置改包名脚本与图标/海报生成管线，Fork 后五分钟即可走到提交
-    Fork 后按 README 的五分钟路径填写本文件、替换 store/ 物料并提交你的 Commit。
+    临摹台 TraceSpace 是面向 PICO Space Pro 的离线 MR 空间临摹 / 墙绘起型投影台：从 16 张内置原创线稿、相册 SAF 选图（含 U 盘）、系统分享或 GazeDrop 收件目录选一张图，在彩色透视里把它作为半透明图层放到真实纸面或墙面，照着描。
+    - 三点标定或打印 A4 100 mm 校准格，把图层对齐到真实米制尺寸；支持缩放 25–200%、旋转 ±180° 1° 步进、透明度、五色线稿与边缘提取增强、锁定误触、隐藏参考
+    - 锚点保存与跨会话恢复；表面移动超过 1 mm、三点脱离平面或姿态超时给出中英双语引导
+    - 白色液态玻璃双窗：W1 图库 / 校准页 / 设置，W2 独立调整控制台与 W1 状态实时同步；默认简体中文，可一键切换 English
+    - 完全离线、无账号、不申请 INTERNET；仅声明 com.picovr.permission.SPATIAL_DATA 用于本机平面与头姿标定；可点区域 ≥ 60 dp
+    仓库与隐私说明：https://github.com/Boulea7/tracespace-xr
   # CLI yaml 路线：数组去重后必须恰好 1 个官方预设键（见 docs/VIBELAB_RULES.md §4.4）。
-  # 网页表单路线可多选最多 10 个标签（字典大类 + 每个 <=10 字符的自定义标签）。
   tags:
-    - vibelab_server_vibe_app_tag_utility
+    - vibelab_server_vibe_app_tag_education
   category: application          # application | game（小写）
-  icon: store/icon-1024.jpg       # 1024x1024 JPG <=4 MiB（选填；由 tools/make_icon.py 生成）
+  icon: store/icon-1024.jpg       # 1024x1024 JPG <=4 MiB（tools/make_icon.py 生成）
   landscape: store/poster-2560x1440.jpg   # 2560x1440 JPG <=5 MiB（必填）
   detail_images:                  # 1-7 张，每张 2560x1440 <=5 MiB
     - store/detail-1.jpg
@@ -48,27 +51,25 @@ app:
 version:
   name: "0.1.0"                   # 1-50 字符，用户可见的版本名
   notes: |
-    VibeLab Starter 初始模板：Hello Space 白色液态玻璃主界面；主窗口、独立第二窗口与右侧 Subwindow 多窗协同并共享计数状态；默认简体中文、可切换 English；减少透明度开关持久化；60dp 热区与 16/24dp 间距；PICO Spatial BOM 6.3.4、仅 arm64-v8a、useLegacyPackaging=false 16KB 对齐；tools 提供一键改包名与图标/海报管线。
-    TODO(创作者): 替换为你本次版本的真实更新说明（1-1000 字符）。
-  # contact_email: you@example.com   # 可选，合法邮箱，UTF-8 <=155 字节
-  # review_notes: "Test path: launch -> tap 打开第二窗口 -> ..."  # 可选，<=1000 字符
+    TraceSpace 0.1.0 开发里程碑：纯 Kotlin 领域核心（三点标定几何与冻结边界、标定状态机、原子 JSON 存储与备份恢复、16 张程序化原创线稿、练习计时统计，13 个测试类 96 个 JVM 用例）；W1 白色液态玻璃图库台（2–4 列自适应网格、SAF/GazeDrop/系统分享/U 盘导入与坏图错误态、A4 300dpi 校准页渲染与分享、中英双语、设置与应用内隐私政策）；W2 独立调整控制台（透明度/大小/旋转步进与键盘、五色线稿、边缘增强、锁定、隐藏、重标二次确认），W1+W2 共享控制器实时同步；本轮修复默认窗口纵向预算、选择器取消误报、60dp 热区、多三角形覆盖校验与导入可解码校验，统一 Apache-2.0 LICENSE 并登记 MIT 内核第三方声明，品牌图标与海报管线本地化。MR 三点标定 Stage 运行时、真机精度与 30 分钟 soak 在参赛冻结前完成。
+  # contact_email 故意不填：公开仓与商店问卷通过 GitHub Issues 联系，不写真实邮箱。
+  review_notes: "构建验证（JDK21 离线）：JAVA_HOME=$HOME/.local/share/mise/installs/java/temurin-21 ANDROID_HOME=$HOME/Library/Android/sdk ./gradlew --offline assembleDebug testDebugUnitTest => BUILD SUCCESSFUL，13 测试类 96 用例 0 失败；python3 -I tools/vibelab_check.py 全部 PASS。审核路径：启动 W1 图库 -> 浏览/选择内置线稿或导入图片（取消系统选择器不应出现错误条；损坏图片显示不可读且不替换当前参考）-> 校准页查看并分享 A4 校准格 -> 顶栏「调整窗」打开 W2 拖动滑块/切换语言（语言提示为短时 Toast，状态行不常驻）-> W1「开始标定」经 SPATIAL_DATA 权限进入 TracePaperStage（当前为开口准星 + 标定 HUD 外壳；三点跟踪运行时与真机 100mm 精度、30 分钟 soak 为冻结前必验项）-> 手柄 B 优先关闭 W2/Stage，图库根页 B 退出。"
 
 build:
-  # TODO(创作者): 改成你自己的 GitHub 仓库 URL（正则见 rules JSON）。
-  repo_url: https://github.com/Boulea7/vibelab-starter
+  # 公开仓 URL（仓库创建并推送后即为该地址；本评审轮按任务约束未执行 push）。
+  repo_url: https://github.com/Boulea7/tracespace-xr
   repo_visibility: public          # public | private（私有仓需在 GitHub 配置 PICO Vibe Lab Deploy Key）
   # commit_sha 省略时 pico-release-cli 使用本地 git HEAD；网页表单需手填完整 40 位 SHA：
   #   git rev-parse HEAD
-  # commit_sha: "0000000000000000000000000000000000000000"
+  # 参赛冻结提交确定后在此锁定，或在提交表单时粘贴。
   tech_stack: android_spatial      # android_spatial | unity | ue | godot（自定义 <=20 字符）
-  # TODO(创作者, 必填且真实, 面向用户展示): 按你实际使用的 AI IDE/创作工具填写。
-  # 预设：Claude Code | Codex CLI | Cursor | Trae CLI | GitHub Copilot；网页表单“其他”<=10 字符。
+  # 真实生产工具链：Claude Code（Spatial Compose / Gradle / 测试均在本机 Claude Code 工作流完成）。
   ai_tool: "Claude Code"
-  # TODO(创作者, 必填且真实, 面向用户展示): 填写你实际使用的主要模型名（可模糊搜索预设或自定义）。
-  ai_model: "TODO_REPLACE_WITH_YOUR_REAL_MODEL"
-  # 至少 1 项枚举：body_tracking | hand_tracking | eye_tracking | expression_simulation |
-  # avatar | mixed_reality | mixed_reality_capture | controller_support | none（none 不可与其他组合）。
-  # 只勾选真机已实现并验证、且有降级路径的能力；模板默认仅声明手柄/标准交互。
+  # 本作品主要生产模型（与本仓提交署名一致）。
+  ai_model: "Claude Opus 5.5"
+  # 只勾选当前已实现并通过构建 / JVM 测试、且有降级路径的能力。
+  # MR Stage 跟踪运行时尚未真机验证，冻结前不勾选 mixed_reality；
+  #  gaze+pinch 由 PICO Spatial 设计组件与手柄/射线交互承载，当前声明 controller_support。
   features:
     - controller_support
   teammates: []                    # 可选，最多 3 人；网页表单每个 <=10 字符，CLI <=20
@@ -91,7 +92,11 @@ spatial:
   icon_spec: "PXRC-Package-R1001"
   experimental_api: true            # SDK 6.3.4+ 需要 Manifest meta-data pico.spatial.use_experimental_api=1
   containers:
-    - id: "MainPlanarWindow"       # 对应 AndroidManifest 中 LaunchActivity 的 windowcontainer.id
+    - id: "MainPlanarWindow"       # AndroidManifest 中 LaunchActivity 的 windowcontainer.id（1120x820 dp）
       form: "planar"
-    - id: "HelloSpaceCompanion"    # Main.kt 中 LocalSpatialNavigator.openWindowContainer 的第二窗口
+    - id: "tracespace_console"     # TraceApp.kt WindowContainer（620x720 dp，内容最小宽 480）
       form: "planar"
+    # TracePaperStage（form: stage, Immersion(0,0,100), StageStyle.Mixed）已在
+    # TraceApp.kt 声明并承载准星 + HUD 外壳；三点跟踪运行时真机验证后在此登记：
+    # - id: "TracePaperStage"
+    #   form: "stage"

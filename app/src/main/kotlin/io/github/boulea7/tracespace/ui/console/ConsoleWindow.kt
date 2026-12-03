@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -168,8 +169,15 @@ internal fun ConsoleContent(
 
     Column(
         modifier = Modifier
+            // 内容最小宽度 480 dp（TraceTokens.ConsoleMinWidth）：SDK 6.3.4 的
+            // windowContainerConstraints 数值约束修饰符为 internal，公开 DSL 的
+            // defaultResizeRestriction 只控制等比/非等比；这里用公开 widthIn
+            // 声明内容下限，默认 620 dp 窗口不受影响。
+            .widthIn(min = TraceTokens.ConsoleMinWidth)
             .fillMaxSize()
-            .padding(12.dp)
+            // 与 W1 一致：玻璃面铺满容器（圆角 clip + 系统 material 背景），
+            // 内容统一用内层 WindowPadding=24 留白；旧版外层 12dp 造成两窗
+            // 玻璃外边距不一致（评审 #17）。
             .traceGlassSurface(
                 shape = RoundedCornerShape(TraceTokens.RadiusWindow),
                 fill = TraceTokens.GlassWindow,
@@ -401,8 +409,8 @@ internal fun ConsoleContent(
                 // ---- 操作按钮组 ----
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(TraceTokens.Space12),
-                    verticalArrangement = Arrangement.spacedBy(TraceTokens.Space12),
+                    horizontalArrangement = Arrangement.spacedBy(TraceTokens.GapMin),
+                    verticalArrangement = Arrangement.spacedBy(TraceTokens.GapMin),
                 ) {
                     TraceButton(
                         text = if (adjustments.visible) copy.visibilityHide else copy.visibilityShow,

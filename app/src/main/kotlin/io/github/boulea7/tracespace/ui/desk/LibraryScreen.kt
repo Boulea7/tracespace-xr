@@ -6,8 +6,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -42,14 +40,13 @@ import io.github.boulea7.tracespace.core.AdjustmentsRules
 import io.github.boulea7.tracespace.core.ReferenceItem
 import io.github.boulea7.tracespace.core.SourceKind
 import io.github.boulea7.tracespace.platform.LaunchActivity
-import io.github.boulea7.tracespace.state.DeskRoute
+import io.github.boulea7.tracespace.platform.PickerResult
 import io.github.boulea7.tracespace.state.TraceSessionController
 import io.github.boulea7.tracespace.tokens.TraceTokens
 import io.github.boulea7.tracespace.tokens.traceGlassSurface
 import io.github.boulea7.tracespace.ui.TraceActions
 import io.github.boulea7.tracespace.ui.TraceFeedback
 import io.github.boulea7.tracespace.ui.art.BundledArt
-import io.github.boulea7.tracespace.ui.art.BundledArtThumb
 import io.github.boulea7.tracespace.ui.art.ReferencePreview
 import io.github.boulea7.tracespace.ui.art.ReferenceThumb
 import io.github.boulea7.tracespace.ui.components.TraceBadge
@@ -65,10 +62,18 @@ import kotlin.math.roundToInt
 
 private enum class LibraryFilter(val key: Int) { ALL(0), BUNDLED(1), MINE(2) }
 
+/** 网格卡片缩略图统一高度（内置矢量为正方形母题，居中绘制）。 */
+private val CardThumbHeight = 120.dp
+
 /**
  * W1 S1 图库台（SPEC §5.2）：自适应 2–4 列线稿网格、内置 16 张 + 我的导入、
  * SAF 选图 / GazeDrop 收件箱、卡片选中（Jade 勾选描边 + 短触觉）、
- * 导入图移除、底部当前参考卡与「开始标定 / 校准页」主动作。
+ * 导入图移除、底部紧凑当前参考卡与「开始标定」主动作。
+ *
+ * 纵向预算按默认 W1 820 dp 重排：顶部标题/导入单行、过滤单行、网格 weight(1)
+ * 吃掉剩余空间（反馈条出现时只压缩网格，Dock 与底部状态条始终在流内不重叠），
+ * Dock 为单行紧凑卡（预览 96 dp + 名称/一行摘要 + 单个主 CTA；
+ * 「打印校准格」由「校准页」根 Tab 承载）。
  */
 @Composable
 fun LibraryScreen(
@@ -93,11 +98,11 @@ fun LibraryScreen(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(TraceTokens.Space12),
     ) {
-        // ---- 标题 + 导入通道 ----
+        // ---- 标题 + 导入通道（单行；相邻可点控件间距 GapMin=16）----
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(TraceTokens.Space12),
+            horizontalArrangement = Arrangement.spacedBy(TraceTokens.GapMin),
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -106,16 +111,13 @@ fun LibraryScreen(
                     fontWeight = TraceTokens.StrongWeight,
                     color = TraceTokens.TextPrimary,
                 )
-                TraceMeta(text = copy.librarySubtitle, maxLines = 2)
+                TraceMeta(text = copy.librarySubtitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             TraceButton(
                 text = copy.pickGazeDrop,
                 onClick = {
                     feedback.select()
-                    activity?.pickGazeDrop { uri ->
-                        if (uri != null) controller.importPicked(uri, SourceKind.GAZEDROP)
-                        else controller.onPickerLaunchFailed()
-                    }
+                    activity?.pickGazeDrop { result -> handlePickerResult(result, controller, SourceKind.GAZEDROP) }
                 },
                 tone = TraceTone.FROST,
                 leadingIcon = TraceIcons.Inbox,
@@ -126,10 +128,7 @@ fun LibraryScreen(
                 text = copy.pickImage,
                 onClick = {
                     feedback.select()
-                    activity?.pickImage { uri ->
-                        if (uri != null) controller.importPicked(uri, SourceKind.SAF)
-                        else controller.onPickerLaunchFailed()
-                    }
+                    activity?.pickImage { result -> handlePickerResult(result, controller, SourceKind.SAF) }
                 },
                 tone = TraceTone.PRIMARY,
                 leadingIcon = TraceIcons.Image,
@@ -138,10 +137,10 @@ fun LibraryScreen(
             )
         }
 
-        // ---- 过滤分段 ----
+        // ---- 过滤分段（三个 60 dp 高按钮，间距 GapMin=16）----
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(TraceTokens.Space8),
+            horizontalArrangement = Arrangement.spacedBy(TraceTokens.GapMin),
         ) {
             FilterChip(copy.filterAll, filter == LibraryFilter.ALL.key, Modifier.weight(1f)) {
                 feedback.select(); filter = LibraryFilter.ALL.key
@@ -185,17 +184,16 @@ fun LibraryScreen(
                 body = copy.emptyMineBody,
                 actionText = copy.emptyMineAction,
                 onAction = {
-                    activity?.pickImage { uri ->
-                        if (uri != null) controller.importPicked(uri, SourceKind.SAF)
-                        else controller.onPickerLaunchFailed()
-                    }
+                    activity?.pickImage { result -> handlePickerResult(result, controller, SourceKind.SAF) }
                 },
                 icon = TraceIcons.Image,
                 modifier = Modifier.weight(1f),
             )
         } else {
             LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 148.dp),
+                // 自适应 220 dp：默认内容宽下恰好 4 列（卡宽约 247–259 dp），
+                // 窄窗自动降为 3/2 列，落在 SPEC §5.2 的 2–4 列密度区间。
+                columns = GridCells.Adaptive(minSize = 220.dp),
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 contentPadding = PaddingValues(vertical = TraceTokens.Space4),
                 horizontalArrangement = Arrangement.spacedBy(TraceTokens.Space12),
@@ -217,22 +215,31 @@ fun LibraryScreen(
             }
         }
 
-        // ---- 当前参考停靠卡 + 主流程动作 ----
+        // ---- 当前参考停靠卡 + 主流程动作（单行紧凑卡）----
         val current = state.current
         if (current != null) {
             SelectedReferenceDock(
                 item = current,
                 controller = controller,
-                feedback = feedback,
                 opaque = opaque,
                 onStart = launchStage,
-                onOpenSheet = {
-                    feedback.select()
-                    controller.openRoute(DeskRoute.CALIBRATION)
-                },
             )
         }
     }
+}
+
+/**
+ * 选择器结果路由：只有真正选定 URI 才导入；用户取消（[PickerResult.cancelled]）
+ * 一律 no-op，不置 pickerFailed。启动失败已由 LaunchActivity 的 catch 分支
+ * 直接调用 [TraceSessionController.onPickerLaunchFailed]。
+ */
+private fun handlePickerResult(
+    result: PickerResult,
+    controller: TraceSessionController,
+    channel: SourceKind,
+) {
+    val uri = result.uri ?: return
+    controller.importPicked(uri, channel)
 }
 
 @Composable
@@ -276,20 +283,26 @@ private fun ReferenceCard(
             .padding(TraceTokens.Space12),
         verticalArrangement = Arrangement.spacedBy(TraceTokens.Space8),
     ) {
-        Box(modifier = Modifier.fillMaxWidth()) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(CardThumbHeight)
+                .clip(RoundedCornerShape(TraceTokens.RadiusRow))
+                .background(TraceTokens.JadeMist),
+            contentAlignment = Alignment.Center,
+        ) {
             if (item.isBundled) {
-                BundledArtThumb(
+                BundledArt(
                     id = item.id,
                     tint = if (selected) TraceTokens.Jade else TraceTokens.Ink1,
+                    modifier = Modifier.size(96.dp),
                     contentDescription = null,
                 )
             } else {
                 ReferenceThumb(
                     item = item,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(TraceTokens.RadiusRow))
-                        .height(150.dp),
+                    modifier = Modifier.fillMaxSize(),
+                    contentDescription = null,
                 )
             }
             if (selected) {
@@ -317,10 +330,11 @@ private fun ReferenceCard(
                     onClick = onRemove,
                     tone = TraceTone.SECONDARY,
                     iconSize = 20,
+                    // 不再用固定 size(48) 锁死约束：定位只保留 align + 4dp 边距，
+                    // TraceIconButton 内部 traceHitTarget 的 60dp 最小热区生效。
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
-                        .padding(4.dp)
-                        .size(48.dp),
+                        .padding(4.dp),
                 )
             }
         }
@@ -343,7 +357,13 @@ private fun ReferenceCard(
             )
             val category = copy.categoryName(item.category)
             if (category.isNotBlank()) {
-                TraceMeta(text = category, maxLines = 1)
+                // 分类文本占满剩余宽度并省略，中英长分类不再被卡片圆角裁切。
+                TraceMeta(
+                    text = category,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }
@@ -357,15 +377,12 @@ private fun sourceLabel(kind: SourceKind, copy: io.github.boulea7.tracespace.i18
     SourceKind.USB -> copy.sourceUsb
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SelectedReferenceDock(
     item: ReferenceItem,
     controller: TraceSessionController,
-    feedback: TraceFeedback,
     opaque: Boolean,
     onStart: () -> Unit,
-    onOpenSheet: () -> Unit,
 ) {
     val state by controller.state.collectAsState()
     val copy = controller.copy
@@ -377,14 +394,16 @@ private fun SelectedReferenceDock(
         opaque = opaque,
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(TraceTokens.CardPadding),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(TraceTokens.Space16),
+            horizontalArrangement = Arrangement.spacedBy(TraceTokens.GapMin),
         ) {
-            // 参考预览（内置矢量 / 导入位图）。
+            // 参考预览（内置矢量 / 导入位图），96 dp 落在 88–104 紧凑区间。
             Box(
                 modifier = Modifier
-                    .size(104.dp)
+                    .size(96.dp)
                     .clip(RoundedCornerShape(TraceTokens.RadiusPanel))
                     .traceGlassSurface(
                         shape = RoundedCornerShape(TraceTokens.RadiusPanel),
@@ -419,48 +438,40 @@ private fun SelectedReferenceDock(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                // 与 W2 同源的实时调整摘要（多窗口同步可验证）。
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    AdjustChip("${copy.adjOpacity} ${AdjustmentsRules.opacityPercent(adjustments.opacity)}%")
-                    AdjustChip("${copy.adjScale} ${(adjustments.scale * 100).roundToInt()}%")
-                    AdjustChip("${copy.adjRotation} ${adjustments.rotationDeg}°")
-                    AdjustChip("${copy.adjInk} ${inkName(adjustments.ink, state.language)}")
-                    if (adjustments.locked) AdjustChip(copy.adjLocked, highlight = true)
-                    if (!adjustments.visible) AdjustChip(copy.adjHidden, highlight = true)
-                }
+                // 与 W2 同源的实时调整摘要（单行省略；多窗口同步可验证）。
+                TraceMeta(
+                    text = adjustmentSummary(copy, adjustments, state.language),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    color = TraceTokens.TextSecondary,
+                )
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(TraceTokens.Space8)) {
-                TraceButton(
-                    text = copy.startCalibration,
-                    onClick = onStart,
-                    tone = TraceTone.PRIMARY,
-                    leadingIcon = TraceIcons.FrameCorners,
-                    contentDescription = copy.startCalibrationDesc,
-                    modifier = Modifier.height(64.dp),
-                )
-                TraceButton(
-                    text = copy.openCalibrationSheet,
-                    onClick = onOpenSheet,
-                    tone = TraceTone.SECONDARY,
-                    leadingIcon = TraceIcons.Share,
-                    contentDescription = copy.openCalibrationSheetDesc,
-                    modifier = Modifier.height(64.dp),
-                )
-            }
+            // 唯一主动作：开始标定。「打印校准格」由「校准页」根 Tab 承载，
+            // 不再在停靠卡堆叠第二个 64 dp 按钮。
+            TraceButton(
+                text = copy.startCalibration,
+                onClick = onStart,
+                tone = TraceTone.PRIMARY,
+                leadingIcon = TraceIcons.FrameCorners,
+                contentDescription = copy.startCalibrationDesc,
+                modifier = Modifier.height(TraceTokens.ButtonMinHeight),
+            )
         }
     }
 }
 
-@Composable
-private fun AdjustChip(text: String, highlight: Boolean = false) {
-    TraceBadge(
-        text = text,
-        tone = if (highlight) TraceTone.WARN else TraceTone.SECONDARY,
-    )
+private fun adjustmentSummary(
+    copy: io.github.boulea7.tracespace.i18n.TraceCopy,
+    adjustments: io.github.boulea7.tracespace.core.Adjustments,
+    language: io.github.boulea7.tracespace.core.AppLanguage,
+): String = buildString {
+    append("${copy.adjOpacity} ${AdjustmentsRules.opacityPercent(adjustments.opacity)}%")
+    append(" · ${copy.adjScale} ${(adjustments.scale * 100).roundToInt()}%")
+    append(" · ${copy.adjRotation} ${adjustments.rotationDeg}°")
+    append(" · ${copy.adjInk} ${inkName(adjustments.ink, language)}")
+    if (adjustments.locked) append(" · ${copy.adjLocked}")
+    if (!adjustments.visible) append(" · ${copy.adjHidden}")
 }
 
 private fun inkName(ink: io.github.boulea7.tracespace.core.InkColor, language: io.github.boulea7.tracespace.core.AppLanguage): String =

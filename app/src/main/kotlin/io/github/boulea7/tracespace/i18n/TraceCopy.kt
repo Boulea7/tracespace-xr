@@ -98,10 +98,13 @@ class TraceCopy internal constructor(
     val calSheetTitle: String get() = this[TraceCopyKeys.CAL_SHEET_TITLE]
     val calSheetIntro: String get() = this[TraceCopyKeys.CAL_SHEET_INTRO]
     val calStep1Title: String get() = this[TraceCopyKeys.CAL_STEP1_TITLE]
+    val calStep1CardTitle: String get() = this[TraceCopyKeys.CAL_STEP1_CARD_TITLE]
     val calStep1Body: String get() = this[TraceCopyKeys.CAL_STEP1_BODY]
     val calStep2Title: String get() = this[TraceCopyKeys.CAL_STEP2_TITLE]
+    val calStep2CardTitle: String get() = this[TraceCopyKeys.CAL_STEP2_CARD_TITLE]
     val calStep2Body: String get() = this[TraceCopyKeys.CAL_STEP2_BODY]
     val calStep3Title: String get() = this[TraceCopyKeys.CAL_STEP3_TITLE]
+    val calStep3CardTitle: String get() = this[TraceCopyKeys.CAL_STEP3_CARD_TITLE]
     val calStep3Body: String get() = this[TraceCopyKeys.CAL_STEP3_BODY]
     val shareSheet: String get() = this[TraceCopyKeys.SHARE_SHEET]
     val shareSheetDesc: String get() = this[TraceCopyKeys.SHARE_SHEET_DESC]
@@ -142,6 +145,15 @@ class TraceCopy internal constructor(
     val aboutOffline: String get() = this[TraceCopyKeys.ABOUT_OFFLINE]
     val aboutOfflineBody: String get() = this[TraceCopyKeys.ABOUT_OFFLINE_BODY]
     val versionName: String get() = this[TraceCopyKeys.VERSION_NAME]
+    val privacyEntry: String get() = this[TraceCopyKeys.PRIVACY_ENTRY]
+    val privacyTitle: String get() = this[TraceCopyKeys.PRIVACY_TITLE]
+    val privacyBody: String get() = this[TraceCopyKeys.PRIVACY_BODY]
+
+    // ---- Stage HUD（S1 MR 舞台外壳；跟踪运行时接入后复用同一文案）----
+    val stageHudTitle: String get() = this[TraceCopyKeys.STAGE_HUD_TITLE]
+    val stageHudSubtitle: String get() = this[TraceCopyKeys.STAGE_HUD_SUBTITLE]
+    val stageExit: String get() = this[TraceCopyKeys.STAGE_EXIT]
+    val stageOpenConsole: String get() = this[TraceCopyKeys.STAGE_OPEN_CONSOLE]
 
     // ---- W2 控制台 ----
     val calStatusTitle: String get() = this[TraceCopyKeys.CAL_STATUS_TITLE]
@@ -386,10 +398,13 @@ object TraceCopyKeys {
     const val CAL_SHEET_TITLE = "cal_sheet_title"
     const val CAL_SHEET_INTRO = "cal_sheet_intro"
     const val CAL_STEP1_TITLE = "cal_step1_title"
+    const val CAL_STEP1_CARD_TITLE = "cal_step1_card_title"
     const val CAL_STEP1_BODY = "cal_step1_body"
     const val CAL_STEP2_TITLE = "cal_step2_title"
+    const val CAL_STEP2_CARD_TITLE = "cal_step2_card_title"
     const val CAL_STEP2_BODY = "cal_step2_body"
     const val CAL_STEP3_TITLE = "cal_step3_title"
+    const val CAL_STEP3_CARD_TITLE = "cal_step3_card_title"
     const val CAL_STEP3_BODY = "cal_step3_body"
     const val SHARE_SHEET = "share_sheet"
     const val SHARE_SHEET_DESC = "share_sheet_desc"
@@ -428,6 +443,13 @@ object TraceCopyKeys {
     const val ABOUT_OFFLINE = "about_offline"
     const val ABOUT_OFFLINE_BODY = "about_offline_body"
     const val VERSION_NAME = "version_name"
+    const val PRIVACY_ENTRY = "privacy_entry"
+    const val PRIVACY_TITLE = "privacy_title"
+    const val PRIVACY_BODY = "privacy_body"
+    const val STAGE_HUD_TITLE = "stage_hud_title"
+    const val STAGE_HUD_SUBTITLE = "stage_hud_subtitle"
+    const val STAGE_EXIT = "stage_exit"
+    const val STAGE_OPEN_CONSOLE = "stage_open_console"
     const val CAL_STATUS_TITLE = "cal_status_title"
     const val STATUS_NO_REFERENCE = "status_no_reference"
     const val STATUS_CALIBRATING = "status_calibrating"
@@ -478,8 +500,9 @@ object TraceCopyKeys {
         PERMISSION_EXPLAIN, PERMISSION_DENIED, OPEN_SYSTEM_SETTINGS,
         STAGE_NEED_PERMISSION, STAGE_NO_TRACKING, STAGE_UNAVAILABLE, READY_HINT,
         ART_THUMB_DESC_PREFIX, SELECTED_BADGE,
-        CAL_SHEET_TITLE, CAL_SHEET_INTRO, CAL_STEP1_TITLE, CAL_STEP1_BODY,
-        CAL_STEP2_TITLE, CAL_STEP2_BODY, CAL_STEP3_TITLE, CAL_STEP3_BODY,
+        CAL_SHEET_TITLE, CAL_SHEET_INTRO, CAL_STEP1_TITLE, CAL_STEP1_CARD_TITLE, CAL_STEP1_BODY,
+        CAL_STEP2_TITLE, CAL_STEP2_CARD_TITLE, CAL_STEP2_BODY,
+        CAL_STEP3_TITLE, CAL_STEP3_CARD_TITLE, CAL_STEP3_BODY,
         SHARE_SHEET, SHARE_SHEET_DESC, RENDERING_SHEET, SHEET_SHARE_CHOOSER_TITLE,
         SHEET_RENDER_FAILED, SHEET_PREVIEW_DESC, SHEET_PRINT_NOTE,
         SETTINGS_TITLE, SECTION_LANGUAGE, LANGUAGE_ZH, LANGUAGE_EN,
@@ -489,6 +512,8 @@ object TraceCopyKeys {
         SECTION_DEFAULTS, DEFAULT_INK, DEFAULT_OPACITY,
         SECTION_ABOUT, ABOUT_VERSION, ABOUT_LICENSE, ABOUT_LICENSE_BODY, ABOUT_ART,
         ABOUT_ART_BODY, ABOUT_OFFLINE, ABOUT_OFFLINE_BODY, VERSION_NAME,
+        PRIVACY_ENTRY, PRIVACY_TITLE, PRIVACY_BODY,
+        STAGE_HUD_TITLE, STAGE_HUD_SUBTITLE, STAGE_EXIT, STAGE_OPEN_CONSOLE,
         CAL_STATUS_TITLE, STATUS_NO_REFERENCE, STATUS_CALIBRATING, STATUS_CALIBRATED,
         STATUS_RECOVERING, STATUS_INVALID, STATUS_RESTORED,
         ENTER_STAGE, ENTER_STAGE_DESC, RECALIBRATE, RECALIBRATE_ARMED, RECALIBRATE_DESC,
@@ -576,6 +601,11 @@ object TraceI18n {
         TraceCopyKeys.CAL_STEP2_BODY to "打印后用尺量方框边长，应为 100 mm；误差超过 2 mm 请重新打印，或标定后用「大小」微调补偿。",
         TraceCopyKeys.CAL_STEP3_TITLE to "③ 依次取三个 L 角",
         TraceCopyKeys.CAL_STEP3_BODY to "标定依次取方框的左上、右上、左下三个 L 形角标；三个角必须在同一平面（同一张纸或同一面墙）。",
+        // 应用内 StepCard 已有 Jade 数字徽章，标题不再重复序号；带①②③的
+        // CAL_STEP*_TITLE 仅用于 A4 PNG（PNG 上没有徽章，需要序号）。
+        TraceCopyKeys.CAL_STEP1_CARD_TITLE to "打印选实际大小",
+        TraceCopyKeys.CAL_STEP2_CARD_TITLE to "尺量核对 100 mm",
+        TraceCopyKeys.CAL_STEP3_CARD_TITLE to "依次取三个 L 角",
         TraceCopyKeys.SHARE_SHEET to "分享校准页 PNG",
         TraceCopyKeys.SHARE_SHEET_DESC to "后台渲染 A4 300 dpi PNG（2480×3508）并打开分享面板，可经 GazeDrop 发到电脑打印",
         TraceCopyKeys.RENDERING_SHEET to "正在渲染校准页…",
@@ -593,7 +623,7 @@ object TraceI18n {
         TraceCopyKeys.LARGE_FONT to "大字号",
         TraceCopyKeys.LARGE_FONT_DESC to "正文从 17 sp 放大到 19 sp；大字号下控件纵向堆叠，不截断。",
         TraceCopyKeys.REDUCE_MOTION to "减少动效",
-        TraceCopyKeys.REDUCE_MOTION_DESC to "关闭过渡、弹簧与 hover 位移，只保留必要淡入。",
+        TraceCopyKeys.REDUCE_MOTION_DESC to "关闭 Stage 与卡片的过渡、弹簧和 hover 位移，只保留必要淡入；当前窗口界面为即时切换，该偏好会在 Stage 动效接入后生效并持久保存。",
         TraceCopyKeys.SECTION_FEEDBACK to "触觉与音效",
         TraceCopyKeys.HAPTICS to "取点触觉",
         TraceCopyKeys.HAPTICS_DESC to "捏合提交、取点成功、标定完成、锁定切换时给一次 ≤20 ms 短触觉；不可用设备静默。",
@@ -613,6 +643,18 @@ object TraceI18n {
         TraceCopyKeys.ABOUT_OFFLINE to "离线",
         TraceCopyKeys.ABOUT_OFFLINE_BODY to "内置线稿、校准页生成、标定与全部调整离线可用；飞行模式下主流程不依赖网络。",
         TraceCopyKeys.VERSION_NAME to "0.1.0 (1)",
+        TraceCopyKeys.PRIVACY_ENTRY to "隐私政策",
+        TraceCopyKeys.PRIVACY_TITLE to "隐私政策",
+        TraceCopyKeys.PRIVACY_BODY to "TraceSpace 临摹台是完全离线的 MR 空间描图工具。\n\n" +
+            "1. 网络与账号：应用不申请 INTERNET 权限，没有账号，不收集遥测或使用统计；全部功能在飞行模式下可用。\n" +
+            "2. 图片数据：你从相册（SAF）、U 盘、系统分享或 GazeDrop 收件目录选择的图片，会复制到应用私有目录 files/tracespace/references，缩略图存于 cache/thumb；图库索引、设置、标定档案与练习记录以 JSON 保存在同一私有目录。可在图库删除任意导入参考（同时删除私有副本与缩略图）；卸载应用会清除全部数据。\n" +
+            "3. 空间数据权限：com.picovr.permission.SPATIAL_DATA 仅用于在本机识别纸面 / 墙面平面与头部姿态，以完成三点标定和锚点恢复；应用不读取相机帧，彩色透视由 PICO 系统合成。空间数据只在设备本地处理，不离开头显。\n" +
+            "4. 第三方：PICO Spatial SDK 是运行时平台能力，适用 PICO 许可协议；应用不向任何第三方共享你的图片或空间数据。\n" +
+            "5. 你的权利与反馈：如需查询、更正或删除数据，或提出隐私投诉，可在公开仓库提交 Issue：https://github.com/Boulea7/tracespace-xr/issues 。",
+        TraceCopyKeys.STAGE_HUD_TITLE to "MR 标定舞台",
+        TraceCopyKeys.STAGE_HUD_SUBTITLE to "缓慢环顾，让头显识别纸面或墙面；按引导把准星对准三个 L 角。",
+        TraceCopyKeys.STAGE_EXIT to "退出舞台",
+        TraceCopyKeys.STAGE_OPEN_CONSOLE to "调整控制台",
         TraceCopyKeys.CAL_STATUS_TITLE to "标定状态",
         TraceCopyKeys.STATUS_NO_REFERENCE to "未选择参考",
         TraceCopyKeys.STATUS_CALIBRATING to "三点标定中",
@@ -721,6 +763,9 @@ object TraceI18n {
         TraceCopyKeys.CAL_STEP2_BODY to "Measure the box edge after printing: it should be 100 mm. If the error exceeds 2 mm, reprint or compensate with Scale after calibration.",
         TraceCopyKeys.CAL_STEP3_TITLE to "3. Mark the three L corners",
         TraceCopyKeys.CAL_STEP3_BODY to "Calibration marks the top-left, top-right and bottom-left L marks in order. All three must lie on one plane (one sheet or one wall).",
+        TraceCopyKeys.CAL_STEP1_CARD_TITLE to "Print at actual size",
+        TraceCopyKeys.CAL_STEP2_CARD_TITLE to "Verify 100 mm",
+        TraceCopyKeys.CAL_STEP3_CARD_TITLE to "Mark the three L corners",
         TraceCopyKeys.SHARE_SHEET to "Share sheet PNG",
         TraceCopyKeys.SHARE_SHEET_DESC to "Render the A4 300 dpi PNG (2480×3508) in the background and open the share sheet; send via GazeDrop to a computer for printing",
         TraceCopyKeys.RENDERING_SHEET to "Rendering calibration sheet…",
@@ -738,7 +783,7 @@ object TraceI18n {
         TraceCopyKeys.LARGE_FONT to "Large text",
         TraceCopyKeys.LARGE_FONT_DESC to "Body text grows from 17 sp to 19 sp; controls stack vertically without truncation.",
         TraceCopyKeys.REDUCE_MOTION to "Reduce motion",
-        TraceCopyKeys.REDUCE_MOTION_DESC to "Disables transitions, springs and hover movement; only essential fades remain.",
+        TraceCopyKeys.REDUCE_MOTION_DESC to "Disables Stage and card transitions, springs and hover movement; only essential fades remain. The current window UI switches instantly; this preference is persisted and takes effect when Stage motion lands.",
         TraceCopyKeys.SECTION_FEEDBACK to "Haptics & sound",
         TraceCopyKeys.HAPTICS to "Mark haptics",
         TraceCopyKeys.HAPTICS_DESC to "A single pulse of at most 20 ms on pinch commit, mark success, calibration done and lock toggle; silent when unavailable.",
@@ -758,6 +803,18 @@ object TraceI18n {
         TraceCopyKeys.ABOUT_OFFLINE to "Offline",
         TraceCopyKeys.ABOUT_OFFLINE_BODY to "Bundled line art, sheet generation, calibration and all adjustments work offline; the main flow does not need the network in airplane mode.",
         TraceCopyKeys.VERSION_NAME to "0.1.0 (1)",
+        TraceCopyKeys.PRIVACY_ENTRY to "Privacy policy",
+        TraceCopyKeys.PRIVACY_TITLE to "Privacy Policy",
+        TraceCopyKeys.PRIVACY_BODY to "TraceSpace is a fully offline MR spatial tracing tool.\n\n" +
+            "1. Network and accounts: the app declares no INTERNET permission, has no account and collects no telemetry or usage statistics; every feature works in airplane mode.\n" +
+            "2. Image data: images you choose from Photos (SAF), a USB drive, system share or the GazeDrop inbox are copied into the app-private directory files/tracespace/references, with thumbnails in cache/thumb; the library index, settings, calibration profiles and practice records are stored as JSON in the same private directory. You can delete any imported reference from the library (its private copy and thumbnail are removed too); uninstalling the app erases all data.\n" +
+            "3. Spatial Data permission: com.picovr.permission.SPATIAL_DATA is used only on-device to detect paper/wall planes and head pose for the 3-point calibration and anchor restore. The app never reads camera frames; color passthrough is composited by the PICO system. This data is processed locally and never leaves the headset.\n" +
+            "4. Third parties: the PICO Spatial SDK is a runtime platform capability under the PICO license; the app does not share your images or spatial data with any third party.\n" +
+            "5. Your rights and feedback: to access, correct or delete your data, or to file a privacy complaint, open an issue at https://github.com/Boulea7/tracespace-xr/issues.",
+        TraceCopyKeys.STAGE_HUD_TITLE to "MR calibration stage",
+        TraceCopyKeys.STAGE_HUD_SUBTITLE to "Look around slowly so the headset recognizes the paper or wall; follow the guide and aim the reticle at the three L corners.",
+        TraceCopyKeys.STAGE_EXIT to "Exit stage",
+        TraceCopyKeys.STAGE_OPEN_CONSOLE to "Adjustment console",
         TraceCopyKeys.CAL_STATUS_TITLE to "Calibration status",
         TraceCopyKeys.STATUS_NO_REFERENCE to "No reference",
         TraceCopyKeys.STATUS_CALIBRATING to "Calibrating 3 points",

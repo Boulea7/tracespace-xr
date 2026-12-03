@@ -202,8 +202,12 @@ class CodecTest {
             adjustments = Adjustments(),
             createdAtEpochMs = 1L,
         )
-        // 大三角形把三个标记点（含原点）以充足边距包在内部。
-        val triangles = listOf(Triangle(Vec3(-1f, -1f, 0f), Vec3(2f, -1f, 0f), Vec3(-1f, 2f, 0f)))
+        // 真实索引网格形态：把平面展开为 6×5 个网格单元（60 个三角形），
+        // 三个标记点分布在不同三角形内部（网格线刻意避开标记坐标），
+        // 而不是单个大三角形把所有点包住。
+        val triangles = indexedGridMesh(
+            x0 = -0.25f, x1 = 0.35f, y0 = -0.35f, y1 = 0.15f, cellsX = 6, cellsY = 5, z = 0f,
+        )
         assertTrue(AnchorCodec.canRestore(profile, anchor.toBasis(), triangles))
 
         // 纸移动 1.2 mm → 不可恢复。
@@ -216,6 +220,31 @@ class CodecTest {
         // 三点脱离覆盖三角形 → 不可恢复。
         val farTriangles = listOf(Triangle(Vec3(5f, 5f, 0f), Vec3(6f, 5f, 0f), Vec3(5f, 6f, 0f)))
         assertFalse(AnchorCodec.canRestore(profile, anchor.toBasis(), farTriangles))
+    }
+
+    /** 生成规则索引平面网格（每单元两个一致绕序三角形，法线 +Z），模拟 PICO 平面索引网格展开。 */
+    private fun indexedGridMesh(
+        x0: Float, x1: Float, y0: Float, y1: Float,
+        cellsX: Int, cellsY: Int, z: Float,
+    ): List<Triangle> {
+        val dx = (x1 - x0) / cellsX
+        val dy = (y1 - y0) / cellsY
+        val mesh = ArrayList<Triangle>(cellsX * cellsY * 2)
+        for (iy in 0 until cellsY) {
+            for (ix in 0 until cellsX) {
+                val xa = x0 + ix * dx
+                val xb = xa + dx
+                val ya = y0 + iy * dy
+                val yb = ya + dy
+                val p00 = Vec3(xa, ya, z)
+                val p10 = Vec3(xb, ya, z)
+                val p01 = Vec3(xa, yb, z)
+                val p11 = Vec3(xb, yb, z)
+                mesh += Triangle(p00, p10, p01)
+                mesh += Triangle(p10, p11, p01)
+            }
+        }
+        return mesh
     }
 
     @Test

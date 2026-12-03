@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import io.github.boulea7.tracespace.core.AdjustmentsRules
 import io.github.boulea7.tracespace.core.AppLanguage
 import io.github.boulea7.tracespace.core.InkColor
+import io.github.boulea7.tracespace.state.DeskRoute
 import io.github.boulea7.tracespace.state.TraceSessionController
 import io.github.boulea7.tracespace.tokens.TraceTokens
 import io.github.boulea7.tracespace.ui.TraceFeedback
@@ -30,6 +31,7 @@ import io.github.boulea7.tracespace.ui.components.TraceSectionTitle
 import io.github.boulea7.tracespace.ui.components.TraceSliderRow
 import io.github.boulea7.tracespace.ui.components.TraceSwitchRow
 import io.github.boulea7.tracespace.ui.components.TraceTone
+import io.github.boulea7.tracespace.ui.components.TraceIcons
 import kotlin.math.roundToInt
 
 /**
@@ -60,7 +62,7 @@ fun SettingsScreen(
         SettingsCard(title = copy.sectionLanguage, opaque = opaque) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(TraceTokens.Space12),
+                horizontalArrangement = Arrangement.spacedBy(TraceTokens.GapMin),
             ) {
                 TraceButton(
                     text = copy.languageZh,
@@ -187,6 +189,17 @@ fun SettingsScreen(
             TraceMeta(text = copy.aboutArtBody)
             TraceMeta(text = copy.aboutOffline, fontWeight = FontWeight.SemiBold, color = TraceTokens.TextPrimary)
             TraceMeta(text = copy.aboutOfflineBody)
+            TraceButton(
+                text = copy.privacyEntry,
+                onClick = {
+                    feedback.select()
+                    controller.openSubRoute(DeskRoute.PRIVACY)
+                },
+                tone = TraceTone.FROST,
+                leadingIcon = TraceIcons.Shield,
+                contentDescription = copy.privacyTitle,
+                modifier = Modifier.fillMaxWidth(),
+            )
             TraceMeta(
                 text = "TraceSpace · io.github.boulea7.tracespace",
                 color = TraceTokens.TextMuted,

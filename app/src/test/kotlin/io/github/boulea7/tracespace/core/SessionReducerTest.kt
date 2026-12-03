@@ -28,9 +28,11 @@ class SessionReducerTest {
         state = reducer.reduce(state, TraceIntent.SetLanguage(AppLanguage.EN_US))
         assertEquals(AppLanguage.EN_US, state.language)
         assertEquals(AppLanguage.EN_US, state.settings.language)
-        assertEquals(TraceStatusKey.LANGUAGE_SWITCHED, state.statusKey)
+        // 语言切换不占用持久状态行：初始 READY 键保留，一次性提示走 noticeToken。
+        assertEquals(TraceStatusKey.READY, state.statusKey)
         state = reducer.reduce(state, TraceIntent.SetLanguage(AppLanguage.ZH_CN))
         assertEquals(AppLanguage.ZH_CN, state.language)
+        assertEquals(TraceStatusKey.READY, state.statusKey)
     }
 
     @Test

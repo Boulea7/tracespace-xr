@@ -100,19 +100,19 @@ fun CalibrationScreen(
             ) {
                 StepCard(
                     index = "1",
-                    title = copy.calStep1Title,
+                    title = copy.calStep1CardTitle,
                     body = copy.calStep1Body,
                     opaque = opaque,
                 )
                 StepCard(
                     index = "2",
-                    title = copy.calStep2Title,
+                    title = copy.calStep2CardTitle,
                     body = copy.calStep2Body,
                     opaque = opaque,
                 )
                 StepCard(
                     index = "3",
-                    title = copy.calStep3Title,
+                    title = copy.calStep3CardTitle,
                     body = copy.calStep3Body,
                     opaque = opaque,
                 )

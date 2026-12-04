@@ -14,7 +14,9 @@
 # Release freeze checklist (before the Space Program submission):
 #   1. create and push the public GitHub repo Boulea7/tracespace-xr — DONE:
 #      origin 已存在（https://github.com/Boulea7/tracespace-xr），基线提交
-#      c9bacca 已在 origin/main；2026-12-04 的 Item 1–4 提交尚在本地未推送
+#      c9bacca 已在 origin/main；2026-12-04 玻璃轮五个本地提交
+#      （46ff788 双窗海报、4ebdd05 分段控件、c0d59ba 纸白兜底、
+#      7f3cf24 Stage 恢复三修、末轮物料与文档提交）尚在本地未推送
 #      （本工作流约束不执行 push，推送与冻结 40 位 SHA 需用户授权）；
 #   2. set build.repo_url to that URL (already the intended value) and lock
 #      build.commit_sha to the full 40-char HEAD SHA of the frozen commit
@@ -74,9 +76,9 @@ app:
 version:
   name: "0.1.0"                   # 1-50 字符，用户可见的版本名
   notes: |
-    TraceSpace 0.1.0 开发里程碑：纯 Kotlin 领域核心（三点标定几何与冻结边界、标定状态机、原子 JSON 存储/备份、16 张原创线稿、练习统计；29 测试类 211 JVM 用例 0 失败，含 15 个 Roborazzi 真实 Compose 截图测试）；W1 图库台（自适应网格、SAF/U 盘/分享/GazeDrop 导入、A4 300dpi 校准页渲染分享、中英双语、设置与应用内隐私）；W2 调整控制台（透明度/大小/旋转键盘、五色、增强、锁定、隐藏、重标二次确认），W1+W2 共享控制器。本轮：Stage HUD 补齐等价高频操作（共享 CornerGuide、重标 3 秒武装两态含 R、五色/隐藏/锁定/旋转快捷行、Space-Enter 焦点分流、退出失败提示）；首启三步引导卡（§4.1 十二键中英案、onboardingSeen 持久化、设置重看入口、real-onboarding 中英帧）；校准页 PNG 与预览加 1/2/3 角标与 BR 核对、CalibrationTextWrap 按词换行、分享失败横幅；合成图银杏叶脉改单一 InkBlack 对齐单色着色模型（Python 套件 83 测试），重录 15 帧并重生成 detail-1/4。MR 运行时已接线，真机矩阵与 100mm 精度待冻结前完成。
+    TraceSpace 0.1.0 开发里程碑：离线 MR 空间临摹 / 墙绘起型投影台（PICO Spatial Compose，JDK21 离线构建，arm64-v8a，不申请 INTERNET）。纯 Kotlin 领域核心含三点标定几何与冻结边界、标定状态机、原子 JSON 存储/备份、16 张原创线稿与练习统计；31 测试类 222 JVM 用例 0 失败，含 15 个 Roborazzi 真实 Compose 截图帧。W1 图库台支持自适应网格、SAF/U 盘/分享/GazeDrop 导入、A4 300dpi 校准页分享、首启引导、权限说明门与中英即时切换；W2 独立控制台含透明度/大小/旋转键盘、五色、增强、锁定、隐藏、重标二次确认，与 W1 共享控制器；TracePaperStage MR 运行时已接线（PlaneTracking/头姿循环、三点标定、profile 跨会话恢复、HUD 快捷操作），真机矩阵与 100mm 精度待冻结前完成。2026-12-04 玻璃分段轮（46ff788/4ebdd05/c0d59ba/7f3cf24）：宽海报改 W1 库帧+W2 控制台双窗玻璃合成并统一「TraceSpace 临摹台」双语页脚词标（Python 91 测试，含双窗合成 8 例）；W1 根导航与图库筛选改 TraceSegmentedControl 玻璃胶囊分段轨，语言按钮降级，修正 EN 墨色摘要 InkBlack→Ink 与删除钮标签（新增 InkColorSummaryTest 3 例、重录中英库帧）；纸白墨色自动开启增强并把不透明度提到 ≥85% 且保留用户现值，控制台与 Stage 显示 4.2s 双语提示（PaperWhiteContrastPolicyTest 4 例）；Stage 恢复保留会话内调整、手动取点中止恢复等待、拒绝反馈窗 1.8s→3.5s 并修复反馈态误判重标缺陷（profile 运行时新增 4 例）。
   # contact_email 故意不填：公开仓与商店问卷通过 GitHub Issues 联系，不写真实邮箱。
-  review_notes: "构建验证（JDK21 离线）：JAVA_HOME=$HOME/.local/share/mise/installs/java/temurin-21 ANDROID_HOME=$HOME/Library/Android/sdk ./gradlew --offline testDebugUnitTest assembleDebug => BUILD SUCCESSFUL，29 测试类 211 用例 0 失败（含 StoreScreenScreenshotTest 15 帧）；:app:recordStoreScreens assembleRelease 重渲 15 帧并逐张 Read 目检，无裁切/重叠/CJK 标点问题；Python 工具套件 83 tests OK（venv 0 skip；系统 python3 -I 为 83 ran/29 Pillow skip，含 test_mr_composite_colors）；官方 vibelab_check.py 须 FAIL 0。审核路径：图库选图/导入 -> 首启三步引导（设置→关于可重看）-> 校准页查看/分享 A4 格（预览与 PNG 有 1/2/3 角标与 BR 核对，分享失败出横幅）-> W2 控制台调整 -> W1 开始标定（权限说明门→SPATIAL_DATA→TracePaperStage，HUD 有等价快捷操作与武装重标；真机矩阵待验）-> B/Esc 退出。detail-1 为标注「示意」的单色银杏合成图，detail-2..7 为真实 JVM Compose 帧（detail-7 同槽双锁定帧），勿当真机截图。"
+  review_notes: "构建验证（JDK21 离线，2026-12-04 玻璃轮）：各 Item 后 ./gradlew --offline testDebugUnitTest assembleDebug 均成功；XML 汇总 31 测试类 222 用例 0 failures/errors/skipped（含 StoreScreenScreenshotTest 15 帧，本轮新增 11 例）；收尾 :app:recordStoreScreens assembleRelease 成功，release APK 24.52 MiB arm64-v8a；改动的 real-library-zh/en 帧、双窗海报、detail-2/3 均逐张 Read 目检，无裁切/半切/重叠/CJK 行首闭标点。Python 套件 Pillow venv 91 tests OK（系统 python3 -I 为 91 ran/37 skip，含 test_make_poster_dual 8 例）；官方 vibelab_check.py 汇总 PASS 27 · WARN 0 · FAIL 0。审核路径：图库玻璃分段筛选（全部/内置/导入）与根导航三档 -> 首启引导（设置→关于重看）-> 校准页 A4 格分享 -> W2 调整（纸白自动增强+85% 与 4.2s 提示）-> W1 开始标定（权限门→SPATIAL_DATA→Stage；恢复中显示「正在恢复上次标定…」且按钮禁用，会话调整保留，手动取点中止恢复，拒绝反馈 3.5s；真机待验）-> B/Esc 退出。宽海报为 W1 库帧+W2 墨色控制台双窗合成；detail-1 为标注「示意」的合成图，detail-2..7 为真实 JVM 帧，勿当真机截图。"
 
 build:
   # 公开仓 URL（origin 已配置且基线已推送；后续提交的推送与 commit_sha 冻结

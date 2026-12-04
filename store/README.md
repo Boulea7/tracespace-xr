@@ -339,11 +339,12 @@ The project keeps **two distinct marks** and must not merge them:
 3. Re-run the Python pipelines after any brand change, then
    `$PY tools/make_icon.py --check` (must print `check: OK`, FAIL=0 WARN=0) and
    the tool tests `$PY -I -m unittest discover -s tools -p 'test_*.py'`
-   (83 tests as of the Stage-parity/onboarding/calibration/single-ink round,
-   including `test_store_seam.py` and `test_mr_composite_colors.py` which
-   asserts the ginkgo veins stay InkBlack with zero Jade-dominant sampled
-   pixels; under a system interpreter without Pillow the Pillow classes skip —
-   `python3 -I -m unittest discover -s tools` reports 83 ran / 29 skipped).
+   (91 tests as of the dual-window poster round, including `test_store_seam.py`,
+   `test_mr_composite_colors.py` which asserts the ginkgo veins stay InkBlack
+   with zero Jade-dominant sampled pixels, and `test_make_poster_dual.py` which
+   covers the W1+W2 dual-window geometry / shadow / overlap / CLI; under a
+   system interpreter without Pillow the Pillow classes skip —
+   `python3 -I -m unittest discover -s tools` reports 91 ran / 37 skipped).
 4. Rebuild the APK (`./gradlew --offline :app:recordStoreScreens assembleRelease`
    also refreshes the frames and the unsigned release APK at
    `app/build/outputs/apk/release/app-release-unsigned.apk`) and run the official

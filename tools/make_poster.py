@@ -299,6 +299,62 @@ def rounded_frame(
 
 
 # --------------------------------------------------------------------------- #
+# Library grid peek softening (review P2-3)
+# --------------------------------------------------------------------------- #
+
+# The JVM library frame's adaptive grid shows the blank JadeMist thumbnail
+# tops of the second row as a strip of "sage bricks" around source y
+# 0.685-0.735 of the 2240x1640 PNG (measured ~y1131-1182). The test frame
+# itself must stay truthful (we do not fake the grid), so marketing
+# composites fade that band vertically toward the warm window-surface colour
+# instead of cropping the frame. Pixels outside the band are untouched.
+LIBRARY_GRID_PEEK_BAND = (0.685, 0.735)
+LIBRARY_GRID_PEEK_FADE_COLOR = (244, 241, 232)  # warm window face #F4F1E8
+LIBRARY_GRID_PEEK_MAX_ALPHA = 235
+
+
+def soften_library_grid_peek(
+    img: Image.Image,
+    band: tuple[float, float] = LIBRARY_GRID_PEEK_BAND,
+    fade_color: tuple[int, int, int] = LIBRARY_GRID_PEEK_FADE_COLOR,
+    max_alpha: int = LIBRARY_GRID_PEEK_MAX_ALPHA,
+) -> Image.Image:
+    """Fade the library grid's second-row blank tile-top band toward the warm
+    window colour with a vertical alpha ramp.
+
+    Returns a new image; every pixel outside ``band`` (fractions of the source
+    height) is copied unchanged. Inside the band the blend alpha follows a
+    smooth sine profile (0 at both edges, ``max_alpha`` at the centre) so no
+    hard seam appears. Pure Pillow, deterministic, no network. Used by
+    ``make_detail_series.build_detail`` for the real-library slots
+    (detail-2/3) and by the item-9 dual-window poster W1 composition.
+    """
+    src = img.convert("RGBA")
+    width, height = src.size
+    y0 = int(round(height * band[0]))
+    y1 = int(round(height * band[1]))
+    if y1 <= y0 or max_alpha <= 0:
+        return src
+
+    band_h = y1 - y0
+    # 1px-wide vertical alpha profile, then stretch across the band width.
+    profile = Image.new("L", (1, band_h), 0)
+    pp = profile.load()
+    for yy in range(band_h):
+        t = (yy + 0.5) / band_h
+        pp[0, yy] = int(round(max_alpha * math.sin(math.pi * t)))
+    mask = profile.resize((width, band_h), Image.Resampling.BILINEAR)
+
+    overlay = Image.new("RGBA", (width, band_h), fade_color + (255,))
+    overlay.putalpha(mask)
+
+    result = src.copy()
+    band_region = result.crop((0, y0, width, y1))
+    result.paste(Image.alpha_composite(band_region, overlay), (0, y0))
+    return result
+
+
+# --------------------------------------------------------------------------- #
 # Built-in TraceSpace two-window UI mock (used when no --screenshot is given)
 # --------------------------------------------------------------------------- #
 

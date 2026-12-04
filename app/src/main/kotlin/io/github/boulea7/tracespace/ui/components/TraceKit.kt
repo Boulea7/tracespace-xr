@@ -125,11 +125,17 @@ fun TraceButton(
                 fontWeight = TraceTokens.StrongWeight,
                 color = palette.ink,
                 maxLines = 1,
-                // weight 让文本只占图标 + 间距之后的剩余宽度；Ellipsis 保证
-                // 超长英文标签（如三按钮行）单行省略而不是被 Button 裁剪。
+                // weight(fill=false)：在宽度受外层约束的按钮（如 HUD 三按钮行
+                // 里 Button 自身 weight(1f)）中，文本只占图标 + 间距后的剩余
+                // 宽度并以 Ellipsis 省略超长英文标签；在 wrap-content 按钮
+                // （W1 顶栏 / 图库导入行 / 控制台 FlowRow）中，fill=false 让
+                // 文本保持固有宽度，按钮按内容收缩。若用默认 fill=true，
+                // wrap-content 按钮内的加权文本会吃掉 Row 的最大约束宽度，
+                // 把按钮拉成整行宽并挤塌同行的 weight 列（JVM 库帧 P2-11
+                // 竖排品牌 / 网格消失 / 语言钮拉宽的根因）。
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
-                    .weight(1f)
+                    .weight(1f, fill = false)
                     .then(
                         if (contentDescription != null) {
                             Modifier.semantics { this.contentDescription = contentDescription }

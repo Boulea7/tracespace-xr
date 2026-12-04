@@ -153,15 +153,52 @@ object StoreScreenFixtures {
 
     /**
      * Scroll offset (px at xhdpi) for the locked frame. The locked state adds
-     * the ~46 dp amber lock banner inside the adjustments card, which pushes
+     * the ~95 px amber lock banner inside the adjustments card, which pushes
      * the third (rotation) slider past the scroll viewport bottom at offset 0
-     * (its track and the −/＋ buttons were clipped in the committed frame).
-     * 132 px is tuned against the rendered 1240x1440 PNG: the title bar is
-     * cleanly scrolled off, the full calibration status card (「三点标定中」
-     * badge + short「参考图已锁定」message) sits with a comfortable top inset,
-     * the amber banner and all three disabled slider rows (including the
-     * muted value readings) are fully visible, and the frame ends just after
-     * the「线稿颜色」section label so no swatch is clipped at the bottom edge.
+     * (its track and the −/＋ buttons were clipped in the original frame).
+     *
+     * Tuned against the rendered 1240x1440 PNG with 1 px Pillow geometry
+     * measurements (scroll viewport clip is y∈[48,1392], i.e. inside the
+     * 24 dp window padding): the title bar is cleanly scrolled off, the full
+     * calibration status card (「三点标定中」badge + 角点 1/3 + short
+     *「参考图已锁定」message) sits with a comfortable top inset, the amber
+     * banner and all three disabled slider rows (including the muted value
+     * readings) are fully visible, and the frame ends at the「线稿颜色」
+     * section label (glyph bottom ≈ y1371, 69 physical px above the PNG
+     * bottom / 21 px above the scroll fold) — the P3-17 breathing ask is
+     * met in the artifact.
+     *
+     * The review hint to try 150-180 was measured and rejected: the five
+     * 60 dp swatch circles start only ~24 content px below the label
+     * (swatch-row content top ≈ 1480). At offset 168 their arcs land at
+     * PNG y≈1359-1391 and are hard-clipped by the y=1392 fold (red/blue/
+     * jade pixels confirmed at the clip row). Offsets ≤ 136 keep the whole
+     * swatch row below the fold; 132 is the proven committed seam and is
+     * reproduced with the Item 1/4 copy updates. The swatch + action seam is
+     * covered by the dedicated [CONSOLE_LOCKED_ACTIONS_SCROLL_PX] frame.
      */
     const val CONSOLE_LOCKED_SCROLL_PX = 132
+
+    /**
+     * Scroll offset (px at xhdpi) for the dedicated locked-actions seam frame
+     * (`real-console-locked-actions-zh.png`). It frames the lower region of
+     * the locked sample: the disabled five-color swatch row (vermilion
+     * selected with the Jade ring) and the FlowRow with 隐藏参考图 / 解锁
+     * (both stay enabled) / 重新标定 (disabled, muted) — the detail-7
+     * dual-frame slot.
+     *
+     * Derived from pixel geometry against the clean non-locked ink frame
+     * ([CONSOLE_INK_SCROLL_PX] = 668, whose action buttons end at PNG y≈1375
+     * with the fold crossing blank card space): the locked tree inserts the
+     * ~95 px amber banner plus one 32 px spacing gap (~127 px total shift)
+     * above this region, so the action-row button bottoms sit at content
+     * y≈2120. Offset 792 places those bottoms at PNG y≈1376 (same clean
+     * seam as the ink frame) while the amber banner bottom (content y≈780)
+     * lands at PNG y≈36, fully scrolled above the y=48 top clip — no
+     * half-cut banner sliver at the top. The real scroll state clamps the
+     * initial offset to the content max (≈878 px for this tree), so 792 is
+     * honoured; the rendered PNG is Read back to confirm both folds are clean
+     * (glass P2-6).
+     */
+    const val CONSOLE_LOCKED_ACTIONS_SCROLL_PX = 792
 }

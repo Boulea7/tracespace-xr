@@ -12,7 +12,10 @@
 # strips them.
 #
 # Release freeze checklist (before the Space Program submission):
-#   1. create and push the public GitHub repo Boulea7/tracespace-xr;
+#   1. create and push the public GitHub repo Boulea7/tracespace-xr — DONE:
+#      origin 已存在（https://github.com/Boulea7/tracespace-xr），基线提交
+#      c9bacca 已在 origin/main；2026-12-04 的 Item 1–4 提交尚在本地未推送
+#      （本工作流约束不执行 push，推送与冻结 40 位 SHA 需用户授权）；
 #   2. set build.repo_url to that URL (already the intended value) and lock
 #      build.commit_sha to the full 40-char HEAD SHA of the frozen commit
 #      (or let the CLI use local HEAD at submission time);
@@ -53,10 +56,11 @@ app:
   # 与 tools/make_detail_series.py 从真实 JVM Compose 帧 / 标注示意合成图生成：
   #   1 MR 核心画面（程序生成纸面 + 同源银杏线稿透视合成，常驻「示意」徽标，非真机截图）
   #   2-3 W1 图库真实帧（中文 / English，16 张真实线稿缩略图）
-  #   4   Stage 三点标定 HUD 真实帧（AIM_TR 1/3，角点进度右对齐）
-  #   5   W2 控制台调整态真实帧（标定中徽标 + 72%/115%/-12°）
+  #   4   Stage 三点标定 HUD 真实帧（AIM_TR = 第 2 点，角点 2/3，1 基进度右对齐）
+  #   5   W2 控制台调整态真实帧（标定中徽标 + 72%/115%/-12°，首点角点 1/3）
   #   6   W2 配色 / 边缘增强 / 操作行真实帧
-  #   7   W2 锁定态真实帧（琥珀横幅 + 禁用滑块与变灰数值，滚动取景已修）
+  #   7   W2 锁定态双框真实帧（左：琥珀横幅 + 禁用滑块与变灰数值 + 线稿颜色标签取景；
+  #       右：禁用五色板 + 隐藏/解锁/重标操作行；滚动偏移经像素几何复核无半切折缝）
   detail_images:
     - store/detail-1.jpg
     - store/detail-2.jpg
@@ -70,12 +74,13 @@ app:
 version:
   name: "0.1.0"                   # 1-50 字符，用户可见的版本名
   notes: |
-    TraceSpace 0.1.0 开发里程碑：纯 Kotlin 领域核心（三点标定几何与冻结边界、标定状态机、原子 JSON 存储与备份恢复、16 张程序化原创线稿、练习计时统计，14 个测试类 102 个 JVM 用例，含 6 个 Roborazzi JVM 真实 Compose 界面截图测试）；W1 白色液态玻璃图库台（2–4 列自适应网格、SAF/GazeDrop/系统分享/U 盘导入与坏图错误态、A4 300dpi 校准页渲染与分享、中英双语、设置与应用内隐私政策）；W2 独立调整控制台（透明度/大小/旋转步进与键盘、五色线稿、边缘增强、锁定、隐藏、重标二次确认），W1+W2 共享控制器实时同步；本轮按真实界面评审修复锁定帧取景与禁用数值配色、标定文案歧义（NO_REFERENCE 语义改为「待标定」）、HUD 角点进度右对齐，并把商店物料升级为真实库帧宽海报 + detail-2..7 真实帧详情组与 detail-1 明确标注「示意」的程序合成 MR 图（暖纸纹理 + 同源银杏路径），图标管线改暖纸/Jade 色板；统一 Apache-2.0 LICENSE 并登记 MIT 内核第三方声明。MR 三点标定 Stage 运行时、真机精度与 30 分钟 soak 在参赛冻结前完成。
+    TraceSpace 0.1.0 开发里程碑：纯 Kotlin 领域核心（三点标定几何与冻结边界、标定状态机、原子 JSON 存储与备份恢复、16 张程序化原创线稿、练习计时统计，27 个测试类 194 个 JVM 用例 0 失败，含 11 个 Roborazzi JVM 真实 Compose 界面截图测试）；W1 白色液态玻璃图库台（2–4 列自适应网格、SAF/GazeDrop/系统分享/U 盘导入与坏图错误态、A4 300dpi 校准页渲染与分享、中英双语、设置与应用内隐私政策）；W2 独立调整控制台（透明度/大小/旋转步进与键盘、五色线稿、边缘增强、锁定、隐藏、重标二次确认），W1+W2 共享控制器实时同步。本轮定稿：角点进度改 1 基（首点「角点 1/3」、AIM_TR「角点 2/3」、完成「角点 3/3」，0 基 cornerIndex 仍驱动 CornerGuide 与重取可见性）；首次标定前新增权限说明门（为什么需要空间数据权限 / 继续 / 暂不，拒绝后错误条可跳系统应用设置）；按 §4.2 定稿引导、标定与分享文案，中文品牌词统一「临摹台」、EN 导航 Calibration，并新增标定完成琥珀自检句；商店物料对齐——11 帧真实 Compose 截图全部重录目检、锁定帧滚动偏移按像素几何复核（132px 止于「线稿颜色」标签、792px 锁定操作帧五色板与解锁行完整）、detail-7 同槽双框、detail-4 增加「HUD 为真实 Compose 界面、透视背景为 JVM 渲染替代画面、非头显实拍」说明与角点 2/3 caption、库帧砖顶柔化纯 PIL 助手与 test_store_seam（Python 工具套件 81 测试）；修复 TraceButton 文本 weight fill 导致的 wrap 按钮与网格塌陷；图标管线暖纸/Jade 色板与 R1001 三层齐备；统一 Apache-2.0 LICENSE 并登记 MIT 内核第三方声明。MR 运行时已接线（0ef3d96..7ccce7c），真机矩阵、100 mm 精度与 30 分钟 soak 在参赛冻结前完成。
   # contact_email 故意不填：公开仓与商店问卷通过 GitHub Issues 联系，不写真实邮箱。
-  review_notes: "构建验证（JDK21 离线）：JAVA_HOME=$HOME/.local/share/mise/installs/java/temurin-21 ANDROID_HOME=$HOME/Library/Android/sdk ./gradlew --offline assembleDebug testDebugUnitTest => BUILD SUCCESSFUL，14 测试类 102 用例 0 失败 0 跳过（含 StoreScreenScreenshotTest 6 帧）；:app:recordStoreScreens 重渲 store/screens/real-*.png 并逐张 Read 目检（锁定帧 132px 取景无裁切、禁用数值变灰、HUD 角点右对齐、控制台徽标叙事一致）；python3 -I tools/vibelab_check.py => 汇总 PASS 26 / WARN 1 / FAIL 0（WARN 为旧 release APK 时效，冻结前跑 assembleRelease 即可）；tools 下 66 个 Python 测试全 OK、make_icon --check FAIL=0 WARN=0。审核路径：启动 W1 图库 -> 浏览/选择内置线稿或导入图片（取消系统选择器不应出现错误条；损坏图片显示不可读且不替换当前参考）-> 校准页查看并分享 A4 校准格 -> 顶栏「调整窗」打开 W2 拖动滑块/切换语言（语言提示为短时 Toast，状态行不常驻）-> W1「开始标定」经 SPATIAL_DATA 权限进入 TracePaperStage（当前为开口准星 + 标定 HUD 外壳；三点跟踪运行时与真机 100mm 精度、30 分钟 soak 为冻结前必验项）-> 手柄 B 优先关闭 W2/Stage，图库根页 B 退出。商店详情组 detail-1 为标注「示意」的合成 MR 图，detail-2..7 为真实 JVM Compose 帧，勿把合成图当真机截图。"
+  review_notes: "构建验证（JDK21 离线）：JAVA_HOME=$HOME/.local/share/mise/installs/java/temurin-21 ANDROID_HOME=$HOME/Library/Android/sdk ./gradlew --offline testDebugUnitTest assembleDebug => BUILD SUCCESSFUL，27 测试类 194 用例 0 失败 0 错误 0 跳过（含 StoreScreenScreenshotTest 11 帧：库/标定中/已标定/控制台/权限中英）；:app:recordStoreScreens assembleRelease 重渲 11 帧并逐张 Read 目检（锁定 132px 止于「线稿颜色」标签、无半切色板；锁定操作 792px 五色板+解锁行完整、顶部无横幅残片；TraceButton weight(fill=false) 修复 wrap 按钮与网格塌陷）；Python 工具套件 81 tests OK（含 test_store_seam 柔化与 detail-7 双框断言）、make_icon --check FAIL=0 WARN=0；官方 vibelab_check.py 须 FAIL 0。审核路径：W1 图库选线稿或导入图片（取消选择器无错误条；坏图提示且不替换当前参考）-> 校准页查看/分享 A4 校准格 -> 顶栏「调整窗」开 W2 拖滑块/切语言（语言提示为短时 Toast）-> W1「开始标定」先弹权限说明门，再经 SPATIAL_DATA 进 TracePaperStage（MR 运行时已接线（0ef3d96..7ccce7c），真机矩阵待验：头部射线 3D 开口刻线、三点端到端、100mm 精度、30 分钟 soak）-> 手柄 B 关 W2/Stage，图库根页 B 退出。detail-1 为标注「示意」的合成 MR 图，detail-2..7 为真实 JVM Compose 帧（detail-7 同槽双锁定帧），勿把合成图当真机截图。"
 
 build:
-  # 公开仓 URL（仓库创建并推送后即为该地址；本评审轮按任务约束未执行 push）。
+  # 公开仓 URL（origin 已配置且基线已推送；后续提交的推送与 commit_sha 冻结
+  # 按用户授权执行，本评审工作流不 push、不加 remote / tag）。
   repo_url: https://github.com/Boulea7/tracespace-xr
   repo_visibility: public          # public | private（私有仓需在 GitHub 配置 PICO Vibe Lab Deploy Key）
   # commit_sha 省略时 pico-release-cli 使用本地 git HEAD；网页表单需手填完整 40 位 SHA：

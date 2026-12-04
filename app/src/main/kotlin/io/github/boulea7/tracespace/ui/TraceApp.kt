@@ -29,7 +29,7 @@ import io.github.boulea7.tracespace.ui.stage.PaperStageContent
  * TraceSpace Spatial 窗口图（SPEC §6）：
  *
  * 1. [DefaultWindowContainer]：W1 图库台主 Planar 窗口（Manifest meta
- *    `MainPlanarWindow`，1120×680 dp），承载图库 / 校准页 / 设置三个 W1 内路由；
+ *    `MainPlanarWindow`，1120×820 dp），承载图库 / 校准页 / 设置三个 W1 内路由；
  * 2. [WindowContainer] id=[TraceSessionController.CONSOLE_WINDOW_ID]
  *    （`tracespace_console`，620×720 dp，最小 480）：W2 独立调整控制台，
  *    运行时由 W1 顶部「调整窗」或 Stage HUD 经 SpatialNavigator 按固定 id

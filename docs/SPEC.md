@@ -124,10 +124,10 @@ TraceSpace 是**离线可用的 MR 空间临摹 / 墙绘起型投影台**：从�
 
 | 表面 | 形态 / id | 尺寸 / 位置 | 角色 | 生命周期 |
 | --- | --- | --- | --- | --- |
-| **W1 图库台** | 主 Planar `WindowContainer`（Manifest meta `MainPlanarWindow`，Form.Planar） | 默认 1080×720 dp，可缩放/移动，首开距人约 1.5–2 m | 选图、16 张线稿库、我的参考、校准页、设置、语言、应用入口 | 进程级，Launcher 启动即建；根页 Back = 退出应用 |
+| **W1 图库台** | 主 Planar `WindowContainer`（Manifest meta `MainPlanarWindow`，Form.Planar） | 默认 1120×820 dp（Manifest `pico.spatial.windowcontainer.defaultsize` 与 `TraceTokens.MainWindowDefaultWidth/Height` 一致），可缩放/移动，首开距人约 1.5–2 m | 选图、16 张线稿库、我的参考、校准页、设置、语言、应用入口 | 进程级，Launcher 启动即建；根页 Back = 退出应用 |
 | **W2 调整控制台** | 独立第二 `WindowContainer`，固定 id `tracespace_console`，`WindowContainerSize(620.dp, 720.dp, 480.dp)` | Shared Space 中可拖到 W1 右侧 | 标定状态卡 + 全部调整控件 + 锁定/隐藏/重标/进入舞台 | W1 顶部「调整窗」按钮或 Stage HUD「精调」按固定 id 路由打开；可独立关闭；反复开关幂等，禁止每次点击 new 容器 |
 | **S1 MR 临摹舞台** | `Stage(id="TracePaperStage", immersion=Immersion(0,0,100))`，`StageStyle.Mixed` | 彩色透视；世界坐标纸面面板按 frame 放置（0.5 m 基准 AttachmentPanel 缩放）；相机锚定 HUD（offset `(0,-0.31,-1.35)` m，556 dp 宽、最高 400 dp 可滚动，锚定失败回退固定坐标）；准星 0.12 m 面板 | 三点标定、准星、叠加渲染、Stage 精简 HUD | W1「开始标定」经权限检查后 `openStage`；Back/手柄 B/Esc 经 `BackHandler` + `OnBackInvokedCallback` 关 Stage；`DisposableEffect` 中 `TraceStage.close()` 拆实体、停跟踪协程、释放面板 |
-| 校准页 / 设置 | W1 内 Composable 路由 | 1080×720 | S2 / S6 | W1 内导航，Back 按路由栈返回 |
+| 校准页 / 设置 | W1 内 Composable 路由 | 1120×820（随 W1 容器） | S2 / S6 | W1 内导航，Back 按路由栈返回 |
 
 **多窗口红线由 W1 + W2 两个独立 Planar 窗口满足**：评委可在 Shared Space 同时看到图库与调整台并操作，满足 Space Program「多窗口是基本要求」。W2 与 S1 在 Stage 打开时的同屏可见性以 Space Pro 真机 SDK 6.3.4 行为为准（Day6 联调回写）；即使 Stage 切换后 W2 被系统暂存，W2 在进 Stage 前与退出后均完整可用，且 Stage HUD 提供等价高频操作，主流程不依赖三表面同屏。
 

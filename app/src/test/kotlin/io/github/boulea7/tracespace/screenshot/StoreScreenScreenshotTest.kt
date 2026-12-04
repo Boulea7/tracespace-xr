@@ -69,6 +69,12 @@ import java.io.FileInputStream
  *                                and the visibility/lock/recalibrate actions
  *   real-console-locked-zh.png   W2 in the locked state: amber lock hint and
  *                                disabled transform/color/enhancement controls
+ *   real-console-locked-actions-zh.png
+ *                                Same locked sample scrolled to the color/actions
+ *                                seam: the disabled five-color swatch row and
+ *                                the FlowRow with 隐藏参考图 / 解锁 / 重新标定
+ *                                (Unlock stays enabled) for the detail-7
+ *                                dual-frame slot.
  *   real-permission-rationale-zh.png / -en.png
  *                                First-calibration in-app permission rationale
  *                                overlay (Why Spatial Data permission? /
@@ -156,6 +162,18 @@ class StoreScreenScreenshotTest {
             ConsoleCaptureHost(
                 controller,
                 initialScrollPx = StoreScreenFixtures.CONSOLE_LOCKED_SCROLL_PX,
+            )
+        }
+    }
+
+    @Test
+    @Config(qualifiers = StoreScreenFixtures.CONSOLE_QUALIFIERS, application = Application::class)
+    fun realConsoleLockedActionsChinese() {
+        val controller = StoreScreenFixtures.consoleLockedController()
+        captureStorePng("real-console-locked-actions-zh.png") {
+            ConsoleCaptureHost(
+                controller,
+                initialScrollPx = StoreScreenFixtures.CONSOLE_LOCKED_ACTIONS_SCROLL_PX,
             )
         }
     }

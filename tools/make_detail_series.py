@@ -9,10 +9,14 @@ Narrative order (matches vibelab.yaml ``app.detail_images``):
                 ``store/detail-mr-tracing.jpg``);
   detail-2.jpg  real W1 library, Chinese frame (16 real line-art thumbnails);
   detail-3.jpg  real W1 library, English frame;
-  detail-4.jpg  real Stage calibration HUD, middle step (AIM_TR, 1/3);
+  detail-4.jpg  real Stage calibration HUD, middle step (AIM_TR, 角点 2/3);
+                carries the small backdrop provenance note (real Compose HUD;
+                JVM-rendered placeholder backdrop, not a headset capture);
   detail-5.jpg  real W2 console, adjusted top (status + CTA + 3 sliders);
   detail-6.jpg  real W2 console, ink / color / enhancement / actions section;
-  detail-7.jpg  real W2 console, locked state (banner + disabled controls).
+  detail-7.jpg  real W2 console locked state in TWO frames: the locked banner
+                + disabled sliders seam and the disabled palette + Unlock
+                actions seam (screen2).
 
 Each real ``store/screens/real-*.png`` (2240x1640 or 1240x1440, not upload
 spec-compliant on its own) is composited onto a dedicated 2560x1440 warm
@@ -42,6 +46,7 @@ from make_poster import (  # noqa: E402
     ACCENT,
     ACCENT_DEEP,
     INK,
+    INK_MUTED,
     INK_SECONDARY,
     MAX_JPG_BYTES,
     W,
@@ -51,6 +56,7 @@ from make_poster import (  # noqa: E402
     add_glows,
     load_font,
     save_jpg_limited,
+    soften_library_grid_peek,
     text_width,
     wrap_cjk,
 )
@@ -66,6 +72,11 @@ TAG_FILL = (255, 255, 255, 238)
 
 # Right-hand stage box the device frame is contain-fitted inside.
 STAGE_BOX = (790, 300, 2450, 1296)
+# detail-7 dual-frame slot: two equal device boxes side by side inside the
+# same stage band (left = locked banner/sliders seam, right = swatches + Unlock
+# actions seam). Each is 810x996 px at the 2560x1440 canvas.
+STAGE_BOX_DUAL_LEFT = (790, 300, 1600, 1296)
+STAGE_BOX_DUAL_RIGHT = (1640, 300, 2450, 1296)
 NOTES_X0, NOTES_X1 = 110, 724
 NOTES_TOP = 318
 
@@ -100,6 +111,30 @@ def draw_real_ui_tag(canvas: Image.Image, font) -> None:
               fill=ACCENT + (255,))
     d.text((dcx + dot_r + 12, y0 + (h - font.size) // 2 - 3),
            text, font=font, fill=INK_SECONDARY)
+
+
+def draw_backdrop_note(canvas: Image.Image, note_zh: str, note_en: str,
+                       font_zh, font_en) -> None:
+    """Small provenance qualifier under the top-right Real UI tag (detail-4
+    only): the HUD is a real Compose tree while the passthrough-style backdrop
+    in the JVM frame is a render placeholder, not a headset capture.
+
+    Right-aligned to the tag's right edge (W - 110); the ZH line is 29 px and
+    the EN line 21 px, both wrapped to a 1240 px budget so they never collide
+    with the left title block or the stage box starting at y=300.
+    """
+    d = ImageDraw.Draw(canvas)
+    right_x = W - 110
+    y = 136
+    for text, font, fill, gap in (
+        (note_zh, font_zh, INK_MUTED, 6),
+        (note_en, font_en, INK_MUTED, 0),
+    ):
+        for line in wrap_cjk(d, text, font, 1240):
+            tw = text_width(d, line, font)
+            d.text((right_x - tw, y), line, font=font, fill=fill)
+            y += font.size + 7
+        y += gap
 
 
 def draw_note_card(canvas: Image.Image, x0: int, y0: int, x1: int,
@@ -233,12 +268,17 @@ SERIES = [
         "step": "04 · 标定",
         "title": "三点标定，把线稿对齐真实纸面",
         "en": "Three-point calibration to real paper size",
+        # S-level provenance qualifier (glass P1-2): the JVM frame renders
+        # the real Compose HUD card; the soft gradient behind it is a test
+        # backdrop standing in for color passthrough, not a device capture.
+        "backdrop_note": "HUD 为真实 Compose 界面；透视背景为 JVM 渲染占位，非头显实拍",
+        "backdrop_note_en": "Real Compose HUD; backdrop is a JVM render placeholder, not a headset capture",
         "notes": [
-            ("三个 L 角", "依次对准纸面或墙面的左上、右上、左下三个 L 形角标，引导语随步骤双语提示。"),
-            ("开口双色准星", "Jade 墨绿 + 暖白描边的开口准星，在彩色透视背景上稳定、易辨认。"),
+            ("三个 L 角", "依次对准纸面或墙面的左上、右上、左下三个 L 形角标，引导语随步骤双语提示；进度按 1 基显示角点 1/3、2/3、3/3。"),
+            ("真实 HUD 与生产准星", "标定 HUD 是真实 Compose 卡片；生产准星是 StageScene 中头部射线驱动的 3D 开口刻线，真机表现待验。"),
             ("A4 100 mm 校准格", "也可打印 300 dpi A4 校准页，尺量核对 100 mm 方框后用大小微调补偿。"),
         ],
-        "caption": "标定中：准星对准右上角，角点 1/3",
+        "caption": "标定中：第 2 点 · 右上角（角点 2/3）",
     },
     {
         "out": "detail-5.jpg",
@@ -269,6 +309,7 @@ SERIES = [
     {
         "out": "detail-7.jpg",
         "screen": "real-console-locked-zh.png",
+        "screen2": "real-console-locked-actions-zh.png",
         "step": "07 · 锁定",
         "title": "一键锁定，变换控件防误触",
         "en": "Lock transforms to prevent accidental edits",
@@ -299,7 +340,30 @@ def build_detail(item: dict, fonts: dict) -> Image.Image:
                             fonts["note_title"], fonts["note_body"]) + 26
 
     shot = Image.open(SCREENS / item["screen"])
-    frame_screenshot(canvas, shot, STAGE_BOX)
+    if item["screen"].startswith("real-library-"):
+        # P2-3: soften the blank second-row Sage tile-top band in the source
+        # frame (the test frame itself is untouched / truthful).
+        shot = soften_library_grid_peek(shot)
+
+    screen2 = item.get("screen2")
+    if screen2:
+        # detail-7 dual-frame same slot: banner/sliders seam (left) and the
+        # disabled palette + Unlock actions seam (right), each contain-fitted
+        # with the same shadow / rounded mask / white + Jade double rims.
+        frame_screenshot(canvas, shot, STAGE_BOX_DUAL_LEFT)
+        shot2 = Image.open(SCREENS / screen2)
+        frame_screenshot(canvas, shot2, STAGE_BOX_DUAL_RIGHT)
+    else:
+        frame_screenshot(canvas, shot, STAGE_BOX)
+
+    if item.get("backdrop_note"):
+        draw_backdrop_note(
+            canvas,
+            item["backdrop_note"],
+            item.get("backdrop_note_en", ""),
+            fonts["backdrop_note"],
+            fonts["backdrop_note_en"],
+        )
 
     draw_bottom_caption(canvas, item["caption"], fonts["caption"])
     return canvas.convert("RGB")
@@ -309,6 +373,8 @@ def main() -> int:
     fonts = {
         "step": load_font(30, 700, FONT),
         "tag": load_font(28, 600, FONT),
+        "backdrop_note": load_font(29, 500, FONT),
+        "backdrop_note_en": load_font(21, 500, FONT),
         "title": load_font(70, 700, FONT),
         "en": load_font(36, 700, FONT),
         "note_title": load_font(33, 700, FONT),

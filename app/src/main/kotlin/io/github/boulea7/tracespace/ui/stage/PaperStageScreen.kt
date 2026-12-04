@@ -86,7 +86,11 @@ import io.github.boulea7.tracespace.ui.components.TraceIcons
 import io.github.boulea7.tracespace.ui.components.rememberRecalibrateArm
 import io.github.boulea7.tracespace.ui.rememberTraceActions
 import io.github.boulea7.tracespace.ui.rememberTraceFeedback
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+/** 纸白对比度兜底提示在 HUD 状态区的可见时长（ms），与 W2 控制台一致。 */
+private const val PAPER_WHITE_HUD_NOTICE_MS = 4_200L
 
 /**
  * S1 MR 临摹舞台的 Stage 内容外壳（SPEC §5.4 / §6 / §8，
@@ -306,6 +310,16 @@ internal fun StageCalibrationContent(
         TraceFeedback(haptic = null, cue = null) { controller.value.settings }
     }
 
+    // Stage 快捷色板选纸白后的一次性双语提示（与 W2 控制台同一 copy 键、
+    // 同一 4.2 s 窗口；瞬时态不进商店静态帧）。
+    var paperWhiteNotice by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(paperWhiteNotice) {
+        if (paperWhiteNotice != null) {
+            delay(PAPER_WHITE_HUD_NOTICE_MS)
+            paperWhiteNotice = null
+        }
+    }
+
     // 倒计时切换按钮的无障碍名称必须与当前动作同源：运行中可见文本是
     // 「取消倒计时 / Cancel countdown」，contentDescription 不能恒为启动动作。
     val countdownToggleText = if (hud.countdownRunning) {
@@ -417,6 +431,16 @@ internal fun StageCalibrationContent(
             fontWeight = FontWeight.Medium,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         )
+
+        // 纸白对比度兜底提示（HUD 状态区；W2 控制台同一 copy 键）。
+        paperWhiteNotice?.let { notice ->
+            TraceMeta(
+                text = notice,
+                color = TraceTokens.WarnInk,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
 
         // 退出失败兜底 Warn 行（interaction #18）：不阻断 HUD，可关闭；
         // 主路径仍是系统返回键 / 再点退出。
@@ -530,6 +554,9 @@ internal fun StageCalibrationContent(
                         controller = controller,
                         feedback = feedback,
                         locked = locked,
+                        onPaperWhiteFallback = {
+                            paperWhiteNotice = copy.paperWhiteContrastHint
+                        },
                     )
                 }
                 // 三按钮等宽行同样不放 leadingIcon，保证英文标签完整（见上）。
@@ -619,15 +646,18 @@ internal fun StageRecalibrateButton(
 
 /**
  * 已完成标定 HUD 的快捷调整区（SPEC §8 等价高频操作）：
- * 第一行五色 [InkSwatchRow]（纸白走 [InkSelectionPolicy] 兜底策略）；
+ * 第一行五色 [InkSwatchRow]（纸白走 [AdjustmentsRules.paperWhiteFallback]
+ * 兜底策略，与 W2 控制台同一 core 助手）；
  * 第二行四个 60 dp [TraceIconButton]——隐藏/显示参考图、锁定/解锁、
  * 旋转 −/＋（各 1°）。所有点击经 [TraceFeedback] 给刻意提交反馈。
+ * 选中纸白时经 [onPaperWhiteFallback] 在 HUD 状态区显示同一双语提示。
  */
 @Composable
 private fun StageQuickAdjustSection(
     controller: TraceSessionController,
     feedback: TraceFeedback,
     locked: Boolean,
+    onPaperWhiteFallback: () -> Unit = {},
 ) {
     val state by controller.state.collectAsState()
     val copy = controller.copy
@@ -640,6 +670,7 @@ private fun StageQuickAdjustSection(
             onSelect = { ink ->
                 feedback.select()
                 selectStageInk(controller, state.adjustments, ink)
+                if (ink == InkColor.PAPER_WHITE) onPaperWhiteFallback()
             },
         )
         Row(
@@ -692,18 +723,19 @@ private fun StageQuickAdjustSection(
 }
 
 /**
- * Stage HUD 五色选择接线：先经 [InkSelectionPolicy] 算出纸白兜底后的目标
- * 调整，再把选色与附带的增强 / 不透明度变更经 Controller 既有 setter 派发
- * （锁定守卫在 reducer）。这是交互计划第 11 项「纸白兜底策略助手」在本批
- * 的最近等价落地，后续引导项可直接复用 [InkSelectionPolicy]。
+ * Stage HUD 五色选择接线：先派发选色，纸白时复用与 W2 控制台同一 core 策略
+ * [AdjustmentsRules.paperWhiteFallback]（开增强 + 85% 不透明度地板，保留更高
+ * 值），再把附带的增强 / 不透明度变更经 Controller 既有 setter 派发
+ * （锁定守卫在 reducer）。
  */
 private fun selectStageInk(
     controller: TraceSessionController,
     current: Adjustments,
     ink: InkColor,
 ) {
-    val target = InkSelectionPolicy.adjustmentsAfterInkSelected(current, ink)
     controller.setInk(ink)
+    if (ink != InkColor.PAPER_WHITE) return
+    val target = AdjustmentsRules.paperWhiteFallback(current)
     if (target.lineArtEnabled != current.lineArtEnabled) {
         controller.setLineArtEnabled(target.lineArtEnabled)
     }

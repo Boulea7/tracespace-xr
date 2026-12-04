@@ -6,8 +6,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * 纸白选色兜底策略（SPEC §5.5）锁定：普通四色只改 ink；纸白自动打开
- * 线稿增强并把不透明度抬到 ≥90%，已更高的不透明度保留。
+ * 纸白选色兜底策略锁定（SPEC §5.5）：普通四色只改 ink；纸白自动打开
+ * 线稿增强并把不透明度抬到 ≥85%（glass P2 轮与
+ * [AdjustmentsRules.paperWhiteFallback] 统一口径），已更高的不透明度保留。
  */
 class InkSelectionPolicyTest {
 
@@ -40,7 +41,7 @@ class InkSelectionPolicyTest {
             "paper white opacity must be at least ${InkSelectionPolicy.PAPER_WHITE_MIN_OPACITY}",
             next.opacity >= InkSelectionPolicy.PAPER_WHITE_MIN_OPACITY - 1e-6f,
         )
-        assertEquals(0.9f, next.opacity, 1e-6f)
+        assertEquals(AdjustmentsRules.opacityFromPercent(85), next.opacity, 1e-6f)
     }
 
     @Test

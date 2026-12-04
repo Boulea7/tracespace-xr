@@ -278,6 +278,25 @@ object AdjustmentsRules {
     fun withLocked(a: Adjustments, locked: Boolean): Adjustments = a.copy(locked = locked)
     fun withVisible(a: Adjustments, visible: Boolean): Adjustments = a.copy(visible = visible)
 
+    /**
+     * 纸白选色的不透明度兜底地板（百分比）。纸白 `InkColor.PAPER_WHITE`
+     * （#F5F2E9）与宣纸 / 亮墙明度几乎相同（对比度约 1.02:1），普通
+     * ColorMatrix 通路下纸白线在亮背景近不可见；glass 评审 P2 轮统一钉在
+     * 85%（SPEC §5.5「选纸白时自动建议增强 + 高不透明度」的可测口径）。
+     */
+    const val PAPER_WHITE_FALLBACK_PERCENT: Int = 85
+
+    /**
+     * 纸白对比度兜底纯策略：开启线稿边缘增强，并把不透明度抬到
+     * [PAPER_WHITE_FALLBACK_PERCENT]% 地板；用户已开增强 / 已设更高不透明度
+     * 时保留（[maxOf] 不降低），其余字段（颜色 / 缩放 / 旋转 / 强度 / 锁定 /
+     * 可见性）原样保留。W2 控制台色板回调与 Stage HUD 快捷色板共用本策略。
+     */
+    fun paperWhiteFallback(a: Adjustments): Adjustments = a.copy(
+        lineArtEnabled = true,
+        opacity = maxOf(a.opacity, opacityFromPercent(PAPER_WHITE_FALLBACK_PERCENT)),
+    )
+
     /** 解码 / 外部构造后的规范化副本，保证持久化数据也满足不变量。 */
     fun normalized(a: Adjustments): Adjustments = a.copy(
         opacity = clampOpacity(a.opacity),

@@ -17,8 +17,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
@@ -37,6 +41,7 @@ import com.pico.spatial.ui.platform.containers.LocalSpatialNavigator
 import io.github.boulea7.tracespace.core.AdjustmentLimits
 import io.github.boulea7.tracespace.core.AdjustmentsRules
 import io.github.boulea7.tracespace.core.CalibrationStatus
+import io.github.boulea7.tracespace.core.InkColor
 import io.github.boulea7.tracespace.core.TraceStatusKey
 import io.github.boulea7.tracespace.core.cornerProgressNumber
 import io.github.boulea7.tracespace.platform.LaunchActivity
@@ -64,7 +69,11 @@ import io.github.boulea7.tracespace.ui.components.traceRotationKeyAdjust
 import io.github.boulea7.tracespace.ui.rememberStageLaunchGate
 import io.github.boulea7.tracespace.ui.rememberTraceActions
 import io.github.boulea7.tracespace.ui.rememberTraceFeedback
+import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
+
+/** 纸白对比度兜底提示的可见时长（ms）：与 Stage HUD 同一 4.2 s 一次性窗口。 */
+private const val PAPER_WHITE_CONTRAST_NOTICE_MS = 4_200L
 
 /**
  * W2 独立第二窗口「调整控制台」（SPEC §6，固定 id
@@ -133,6 +142,15 @@ internal fun ConsoleContent(
     // 重新标定二次确认：3 秒内再点成立，超时自动恢复（SPEC §5.5）。
     // 武装状态 / 计时由共享句柄持有，Stage HUD 复用同一实现。
     val recalArm = rememberRecalibrateArm { controller.confirmRecalibrate() }
+
+    // 选纸白触发对比度兜底后的一次性双语提示（4.2 s 自动消失；瞬时态不进商店帧）。
+    var paperWhiteNotice by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(paperWhiteNotice) {
+        if (paperWhiteNotice != null) {
+            delay(PAPER_WHITE_CONTRAST_NOTICE_MS)
+            paperWhiteNotice = null
+        }
+    }
 
     val cornerIndex = when (state.calibrationStatus) {
         CalibrationStatus.CALIBRATED, CalibrationStatus.RESTORED -> 3
@@ -400,8 +418,33 @@ internal fun ConsoleContent(
                             onSelect = { ink ->
                                 feedback.select()
                                 controller.setInk(ink)
+                                // SPEC §5.5 纸白兜底（core 纯策略
+                                // AdjustmentsRules.paperWhiteFallback 的 UI 派发）：
+                                // 纸白与浅色背景明度接近，自动开增强并把不透明度
+                                // 提到 ≥85%；锁定时色板 enabled=false 不会触发。
+                                if (ink == InkColor.PAPER_WHITE && !locked) {
+                                    if (!adjustments.lineArtEnabled) {
+                                        controller.setLineArtEnabled(true)
+                                    }
+                                    if (AdjustmentsRules.opacityPercent(adjustments.opacity) <
+                                        AdjustmentsRules.PAPER_WHITE_FALLBACK_PERCENT
+                                    ) {
+                                        controller.setOpacityPercent(
+                                            AdjustmentsRules.PAPER_WHITE_FALLBACK_PERCENT,
+                                        )
+                                    }
+                                    paperWhiteNotice = copy.paperWhiteContrastHint
+                                }
                             },
                         )
+                        paperWhiteNotice?.let { notice ->
+                            TraceMeta(
+                                text = notice,
+                                color = TraceTokens.WarnInk,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                            )
+                        }
                     }
 
                     TraceSwitchRow(

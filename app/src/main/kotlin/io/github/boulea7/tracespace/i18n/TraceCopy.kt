@@ -212,6 +212,8 @@ class TraceCopy internal constructor(
     val decreaseDesc: String get() = this[TraceCopyKeys.DECREASE_DESC]
     val increaseDesc: String get() = this[TraceCopyKeys.INCREASE_DESC]
     val inkLabel: String get() = this[TraceCopyKeys.INK_LABEL]
+    /** 选纸白触发对比度兜底（增强开 + 不透明度 85%）后的一次性双语提示（Item 3）。 */
+    val paperWhiteContrastHint: String get() = this[TraceCopyKeys.PAPER_WHITE_CONTRAST_HINT]
     val lineArtToggle: String get() = this[TraceCopyKeys.LINE_ART_TOGGLE]
     val lineArtStrength: String get() = this[TraceCopyKeys.LINE_ART_STRENGTH]
     val lineArtHint: String get() = this[TraceCopyKeys.LINE_ART_HINT]
@@ -542,6 +544,8 @@ object TraceCopyKeys {
     const val DECREASE_DESC = "decrease_desc"
     const val INCREASE_DESC = "increase_desc"
     const val INK_LABEL = "ink_label"
+    /** 纸白选色对比度兜底的一次性提示（W2 色板 / Stage HUD 共用）。 */
+    const val PAPER_WHITE_CONTRAST_HINT = "paper_white_contrast_hint"
     const val LINE_ART_TOGGLE = "line_art_toggle"
     const val LINE_ART_STRENGTH = "line_art_strength"
     const val LINE_ART_HINT = "line_art_hint"
@@ -601,7 +605,8 @@ object TraceCopyKeys {
         STATUS_RECOVERING, STATUS_INVALID, STATUS_RESTORED,
         ENTER_STAGE, ENTER_STAGE_DESC, RECALIBRATE, RECALIBRATE_ARMED, RECALIBRATE_DESC,
         SECTION_ADJUSTMENTS, OPACITY_LABEL, SCALE_LABEL, ROTATION_LABEL,
-        DECREASE_DESC, INCREASE_DESC, INK_LABEL, LINE_ART_TOGGLE, LINE_ART_STRENGTH,
+        DECREASE_DESC, INCREASE_DESC, INK_LABEL, PAPER_WHITE_CONTRAST_HINT,
+        LINE_ART_TOGGLE, LINE_ART_STRENGTH,
         LINE_ART_HINT, VISIBILITY_SHOW, VISIBILITY_HIDE, VISIBILITY_DESC,
         LOCK, UNLOCK, LOCK_DESC, KEYBOARD_HINT, STRENGTH_PERCENT,
     )
@@ -782,6 +787,7 @@ object TraceI18n {
         TraceCopyKeys.DECREASE_DESC to "减少",
         TraceCopyKeys.INCREASE_DESC to "增加",
         TraceCopyKeys.INK_LABEL to "线稿颜色",
+        TraceCopyKeys.PAPER_WHITE_CONTRAST_HINT to "纸白线在浅色背景上对比度低：已开启线稿增强并把不透明度提到 85%，可手动改回。",
         TraceCopyKeys.LINE_ART_TOGGLE to "线稿增强（边缘提取）",
         TraceCopyKeys.LINE_ART_STRENGTH to "增强强度",
         TraceCopyKeys.LINE_ART_HINT to "后台处理为墨色线条 + 透明底；切换颜色只改着色，不重新处理。",
@@ -967,6 +973,7 @@ object TraceI18n {
         TraceCopyKeys.DECREASE_DESC to "Decrease",
         TraceCopyKeys.INCREASE_DESC to "Increase",
         TraceCopyKeys.INK_LABEL to "Line color",
+        TraceCopyKeys.PAPER_WHITE_CONTRAST_HINT to "Paper-white lines have low contrast on light surfaces: enhancement is on and opacity is set to 85%; you can change both back.",
         TraceCopyKeys.LINE_ART_TOGGLE to "Line-art enhancement (edge extraction)",
         TraceCopyKeys.LINE_ART_STRENGTH to "Enhancement strength",
         TraceCopyKeys.LINE_ART_HINT to "Processed in background to ink lines on a transparent background; switching color only re-tints.",

@@ -9,13 +9,16 @@ package io.github.boulea7.tracespace.core
  *  2. 把不透明度抬到 [PAPER_WHITE_MIN_OPACITY] 以上（用户已设更高值时保留）。
  *
  * 其它四色只改 `ink`，不产生附带调整。本对象是纯函数，UI / Controller 负责
- * 把结果经既有 setter 派发（锁定守卫仍在 reducer）；交互计划第 11 项的
- * 「纸白兜底策略助手」复用本策略。
+ * 把结果经既有 setter 派发（锁定守卫仍在 reducer）。glass 评审 P2 轮起，纸白
+ * 兜底的唯一数值实现统一为 [AdjustmentsRules.paperWhiteFallback]（85% 地板），
+ * W2 控制台与 Stage HUD 快捷行都直接复用该助手；本对象保留「选色 → 完整调整」
+ * 的入口以兼容既有调用与测试。
  */
 object InkSelectionPolicy {
 
-    /** 纸白线条的最低不透明度（领域比率；对应 UI 90%）。 */
-    const val PAPER_WHITE_MIN_OPACITY: Float = 0.9f
+    /** 纸白线条的最低不透明度（领域比率；对应 UI 85%，与 paperWhiteFallback 同源）。 */
+    val PAPER_WHITE_MIN_OPACITY: Float =
+        AdjustmentsRules.opacityFromPercent(AdjustmentsRules.PAPER_WHITE_FALLBACK_PERCENT)
 
     /**
      * 计算选中 [ink] 后应有的完整调整参数（含新 ink）。调用方仍需把
@@ -24,11 +27,6 @@ object InkSelectionPolicy {
     fun adjustmentsAfterInkSelected(current: Adjustments, ink: InkColor): Adjustments {
         val withInk = AdjustmentsRules.withInk(current, ink)
         if (ink != InkColor.PAPER_WHITE) return withInk
-        return withInk.copy(
-            lineArtEnabled = true,
-            opacity = AdjustmentsRules.clampOpacity(
-                maxOf(withInk.opacity, PAPER_WHITE_MIN_OPACITY),
-            ),
-        )
+        return AdjustmentsRules.paperWhiteFallback(withInk)
     }
 }

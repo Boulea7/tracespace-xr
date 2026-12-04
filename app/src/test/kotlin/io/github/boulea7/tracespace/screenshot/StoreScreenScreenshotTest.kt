@@ -15,7 +15,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.boulea7.tracespace.core.AppLanguage
+import io.github.boulea7.tracespace.i18n.TraceCopy
+import io.github.boulea7.tracespace.i18n.TraceI18n
 import io.github.boulea7.tracespace.state.TraceSessionController
+import io.github.boulea7.tracespace.ui.PermissionRationaleOverlay
 import io.github.boulea7.tracespace.ui.TraceActions
 import io.github.boulea7.tracespace.ui.TraceFeedback
 import io.github.boulea7.tracespace.ui.console.ConsoleContent
@@ -66,6 +69,13 @@ import java.io.FileInputStream
  *                                and the visibility/lock/recalibrate actions
  *   real-console-locked-zh.png   W2 in the locked state: amber lock hint and
  *                                disabled transform/color/enhancement controls
+ *   real-permission-rationale-zh.png / -en.png
+ *                                First-calibration in-app permission rationale
+ *                                overlay (Why Spatial Data permission? /
+ *                                为什么需要空间数据权限？) with the finalized
+ *                                privacy wording and 暂不/继续 (Not now/Continue)
+ *                                actions, rendered directly from the real
+ *                                PermissionRationaleOverlay tree.
  *
  * The Spatial SDK panel/scene hosts (`DefaultWindowContainer` /
  * `WindowContainer` / `Stage`, `PicoTheme`, navigator / haptic / audio
@@ -147,6 +157,22 @@ class StoreScreenScreenshotTest {
                 controller,
                 initialScrollPx = StoreScreenFixtures.CONSOLE_LOCKED_SCROLL_PX,
             )
+        }
+    }
+
+    @Test
+    @Config(qualifiers = StoreScreenFixtures.MAIN_QUALIFIERS, application = Application::class)
+    fun realPermissionRationaleChinese() {
+        captureStorePng("real-permission-rationale-zh.png") {
+            PermissionRationaleCaptureHost(TraceI18n.ZH_CN)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = StoreScreenFixtures.MAIN_QUALIFIERS, application = Application::class)
+    fun realPermissionRationaleEnglish() {
+        captureStorePng("real-permission-rationale-en.png") {
+            PermissionRationaleCaptureHost(TraceI18n.EN_US)
         }
     }
 
@@ -255,6 +281,33 @@ class StoreScreenScreenshotTest {
                 actions = actions,
                 onClose = { },
                 initialScrollPx = initialScrollPx,
+            )
+        }
+    }
+
+    /**
+     * Host for the first-calibration permission rationale overlay: renders the
+     * exact [io.github.boulea7.tracespace.ui.PermissionRationaleOverlay] tree
+     * with the settled ZH/EN copy (the overlay owns its GlassScrim and 620 dp
+     * card, so no extra backdrop is needed). Callbacks are no-ops in the
+     * frame test; the gate wiring itself is covered by compilation and the
+     * copy-completeness gate.
+     */
+    @Composable
+    private fun PermissionRationaleCaptureHost(copy: TraceCopy) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            // 与其它帧一致的不透明暖调背景：overlay 自身的 GlassScrim 是 26%
+            // 半透明遮罩，生产中压在真实 UI 上；测试帧用 StoreBackdrop 承接，
+            // 避免 PNG 带透明通道、Read / 合成时底色不确定。
+            StoreBackdrop(modifier = Modifier.fillMaxSize())
+            PermissionRationaleOverlay(
+                title = copy.permissionRationaleTitle,
+                body = copy.permissionExplain,
+                continueLabel = copy.permissionRationaleContinue,
+                dismissLabel = copy.permissionRationaleNotNow,
+                opaque = false,
+                onContinue = { },
+                onDismiss = { },
             )
         }
     }

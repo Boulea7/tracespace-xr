@@ -57,7 +57,7 @@ import io.github.boulea7.tracespace.ui.components.TraceIconButton
 import io.github.boulea7.tracespace.ui.components.TraceMeta
 import io.github.boulea7.tracespace.ui.components.TraceTone
 import io.github.boulea7.tracespace.ui.components.TraceIcons
-import io.github.boulea7.tracespace.ui.rememberStageLauncher
+import io.github.boulea7.tracespace.ui.rememberStageLaunchGate
 import kotlin.math.roundToInt
 
 private enum class LibraryFilter(val key: Int) { ALL(0), BUNDLED(1), MINE(2) }
@@ -86,7 +86,8 @@ fun LibraryScreen(
     val copy = controller.copy
     val opaque = state.settings.reduceTransparency
     var filter by remember { mutableIntStateOf(LibraryFilter.ALL.key) }
-    val launchStage = rememberStageLauncher(controller, feedback, actions)
+    // 首次标定前的权限说明门：已授权直接进 Stage，否则先展示应用内说明卡。
+    val launchGate = rememberStageLaunchGate(controller, feedback, actions)
 
     val items = when (LibraryFilter.entries.first { it.key == filter }) {
         LibraryFilter.ALL -> state.references
@@ -94,138 +95,144 @@ fun LibraryScreen(
         LibraryFilter.MINE -> state.references.filterNot { it.isBundled }
     }
 
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(TraceTokens.Space12),
-    ) {
-        // ---- 标题 + 导入通道（单行；相邻可点控件间距 GapMin=16）----
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(TraceTokens.GapMin),
+    // 根 Box 承载权限说明 overlay（全屏遮罩，覆盖图库内容区）；原 Column
+    // 仍是唯一内容流，gate.Host 作为末尾兄弟节点，不进入任何滚动容器。
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.spacedBy(TraceTokens.Space12),
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = copy.libraryTitle,
-                    fontSize = TraceTokens.TitleSize,
-                    fontWeight = TraceTokens.StrongWeight,
-                    color = TraceTokens.TextPrimary,
-                )
-                TraceMeta(text = copy.librarySubtitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            TraceButton(
-                text = copy.pickGazeDrop,
-                onClick = {
-                    feedback.select()
-                    activity?.pickGazeDrop { result -> handlePickerResult(result, controller, SourceKind.GAZEDROP) }
-                },
-                tone = TraceTone.FROST,
-                leadingIcon = TraceIcons.Inbox,
-                enabled = !controller.importBusy,
-                contentDescription = copy.pickGazeDropDesc,
-            )
-            TraceButton(
-                text = copy.pickImage,
-                onClick = {
-                    feedback.select()
-                    activity?.pickImage { result -> handlePickerResult(result, controller, SourceKind.SAF) }
-                },
-                tone = TraceTone.PRIMARY,
-                leadingIcon = TraceIcons.Image,
-                enabled = !controller.importBusy,
-                contentDescription = copy.pickImageDesc,
-            )
-        }
-
-        // ---- 过滤分段（三个 60 dp 高按钮，间距 GapMin=16）----
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(TraceTokens.GapMin),
-        ) {
-            FilterChip(copy.filterAll, filter == LibraryFilter.ALL.key, Modifier.weight(1f)) {
-                feedback.select(); filter = LibraryFilter.ALL.key
-            }
-            FilterChip(copy.filterBundled, filter == LibraryFilter.BUNDLED.key, Modifier.weight(1f)) {
-                feedback.select(); filter = LibraryFilter.BUNDLED.key
-            }
-            FilterChip(copy.filterMine, filter == LibraryFilter.MINE.key, Modifier.weight(1f)) {
-                feedback.select(); filter = LibraryFilter.MINE.key
-            }
-        }
-
-        if (controller.importBusy) {
+            // ---- 标题 + 导入通道（单行；相邻可点控件间距 GapMin=16）----
             Row(
-                modifier = Modifier.fillMaxWidth()
-                    .clip(RoundedCornerShape(TraceTokens.RadiusPill))
-                    .traceGlassSurface(
-                        shape = RoundedCornerShape(TraceTokens.RadiusPill),
-                        fill = TraceTokens.GlassPill,
-                        opaque = opaque,
-                        elevation = 2.dp,
-                    )
-                    .padding(horizontal = TraceTokens.CardPadding, vertical = TraceTokens.Space12),
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(TraceTokens.Space12),
+                horizontalArrangement = Arrangement.spacedBy(TraceTokens.GapMin),
             ) {
-                Icon(
-                    imageVector = TraceIcons.Refresh,
-                    contentDescription = null,
-                    tint = TraceTokens.Jade,
-                    modifier = Modifier.size(22.dp),
-                )
-                TraceMeta(text = copy.importing, color = TraceTokens.TextPrimary, fontWeight = FontWeight.SemiBold)
-            }
-        }
-
-        // ---- 网格 / 空态 ----
-        if (filter == LibraryFilter.MINE.key && items.isEmpty()) {
-            TraceEmptyState(
-                title = copy.emptyMineTitle,
-                body = copy.emptyMineBody,
-                actionText = copy.emptyMineAction,
-                onAction = {
-                    activity?.pickImage { result -> handlePickerResult(result, controller, SourceKind.SAF) }
-                },
-                icon = TraceIcons.Image,
-                modifier = Modifier.weight(1f),
-            )
-        } else {
-            LazyVerticalGrid(
-                // 自适应 220 dp：默认内容宽下恰好 4 列（卡宽约 247–259 dp），
-                // 窄窗自动降为 3/2 列，落在 SPEC §5.2 的 2–4 列密度区间。
-                columns = GridCells.Adaptive(minSize = 220.dp),
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-                contentPadding = PaddingValues(vertical = TraceTokens.Space4),
-                horizontalArrangement = Arrangement.spacedBy(TraceTokens.Space12),
-                verticalArrangement = Arrangement.spacedBy(TraceTokens.Space12),
-            ) {
-                items(items, key = { it.id }) { item ->
-                    ReferenceCard(
-                        item = item,
-                        selected = item.id == state.currentId,
-                        language = state.language,
-                        copy = copy,
-                        opaque = opaque,
-                        onSelect = {
-                            feedback.select()
-                            controller.selectReference(item.id)
-                        },
-                        onRemove = { controller.requestRemoveReference(item.id) },
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = copy.libraryTitle,
+                        fontSize = TraceTokens.TitleSize,
+                        fontWeight = TraceTokens.StrongWeight,
+                        color = TraceTokens.TextPrimary,
                     )
+                    TraceMeta(text = copy.librarySubtitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                TraceButton(
+                    text = copy.pickGazeDrop,
+                    onClick = {
+                        feedback.select()
+                        activity?.pickGazeDrop { result -> handlePickerResult(result, controller, SourceKind.GAZEDROP) }
+                    },
+                    tone = TraceTone.FROST,
+                    leadingIcon = TraceIcons.Inbox,
+                    enabled = !controller.importBusy,
+                    contentDescription = copy.pickGazeDropDesc,
+                )
+                TraceButton(
+                    text = copy.pickImage,
+                    onClick = {
+                        feedback.select()
+                        activity?.pickImage { result -> handlePickerResult(result, controller, SourceKind.SAF) }
+                    },
+                    tone = TraceTone.PRIMARY,
+                    leadingIcon = TraceIcons.Image,
+                    enabled = !controller.importBusy,
+                    contentDescription = copy.pickImageDesc,
+                )
+            }
+
+            // ---- 过滤分段（三个 60 dp 高按钮，间距 GapMin=16）----
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(TraceTokens.GapMin),
+            ) {
+                FilterChip(copy.filterAll, filter == LibraryFilter.ALL.key, Modifier.weight(1f)) {
+                    feedback.select(); filter = LibraryFilter.ALL.key
+                }
+                FilterChip(copy.filterBundled, filter == LibraryFilter.BUNDLED.key, Modifier.weight(1f)) {
+                    feedback.select(); filter = LibraryFilter.BUNDLED.key
+                }
+                FilterChip(copy.filterMine, filter == LibraryFilter.MINE.key, Modifier.weight(1f)) {
+                    feedback.select(); filter = LibraryFilter.MINE.key
                 }
             }
+
+            if (controller.importBusy) {
+                Row(
+                    modifier = Modifier.fillMaxWidth()
+                        .clip(RoundedCornerShape(TraceTokens.RadiusPill))
+                        .traceGlassSurface(
+                            shape = RoundedCornerShape(TraceTokens.RadiusPill),
+                            fill = TraceTokens.GlassPill,
+                            opaque = opaque,
+                            elevation = 2.dp,
+                        )
+                        .padding(horizontal = TraceTokens.CardPadding, vertical = TraceTokens.Space12),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(TraceTokens.Space12),
+                ) {
+                    Icon(
+                        imageVector = TraceIcons.Refresh,
+                        contentDescription = null,
+                        tint = TraceTokens.Jade,
+                        modifier = Modifier.size(22.dp),
+                    )
+                    TraceMeta(text = copy.importing, color = TraceTokens.TextPrimary, fontWeight = FontWeight.SemiBold)
+                }
+            }
+
+            // ---- 网格 / 空态 ----
+            if (filter == LibraryFilter.MINE.key && items.isEmpty()) {
+                TraceEmptyState(
+                    title = copy.emptyMineTitle,
+                    body = copy.emptyMineBody,
+                    actionText = copy.emptyMineAction,
+                    onAction = {
+                        activity?.pickImage { result -> handlePickerResult(result, controller, SourceKind.SAF) }
+                    },
+                    icon = TraceIcons.Image,
+                    modifier = Modifier.weight(1f),
+                )
+            } else {
+                LazyVerticalGrid(
+                    // 自适应 220 dp：默认内容宽下恰好 4 列（卡宽约 247–259 dp），
+                    // 窄窗自动降为 3/2 列，落在 SPEC §5.2 的 2–4 列密度区间。
+                    columns = GridCells.Adaptive(minSize = 220.dp),
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    contentPadding = PaddingValues(vertical = TraceTokens.Space4),
+                    horizontalArrangement = Arrangement.spacedBy(TraceTokens.Space12),
+                    verticalArrangement = Arrangement.spacedBy(TraceTokens.Space12),
+                ) {
+                    items(items, key = { it.id }) { item ->
+                        ReferenceCard(
+                            item = item,
+                            selected = item.id == state.currentId,
+                            language = state.language,
+                            copy = copy,
+                            opaque = opaque,
+                            onSelect = {
+                                feedback.select()
+                                controller.selectReference(item.id)
+                            },
+                            onRemove = { controller.requestRemoveReference(item.id) },
+                        )
+                    }
+                }
+            }
+
+            // ---- 当前参考停靠卡 + 主流程动作（单行紧凑卡）----
+            val current = state.current
+            if (current != null) {
+                SelectedReferenceDock(
+                    item = current,
+                    controller = controller,
+                    opaque = opaque,
+                    onStart = launchGate::launch,
+                )
+            }
         }
 
-        // ---- 当前参考停靠卡 + 主流程动作（单行紧凑卡）----
-        val current = state.current
-        if (current != null) {
-            SelectedReferenceDock(
-                item = current,
-                controller = controller,
-                opaque = opaque,
-                onStart = launchStage,
-            )
-        }
+        launchGate.Host(opaque = opaque)
     }
 }
 

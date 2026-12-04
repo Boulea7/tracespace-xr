@@ -4,12 +4,9 @@ import android.os.Bundle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.platform.LocalContext
 import com.pico.spatial.ui.platform.containers.LocalSpatialNavigator
 import com.pico.spatial.ui.platform.containers.SpatialNavigator
-import io.github.boulea7.tracespace.platform.LaunchActivity
 import io.github.boulea7.tracespace.spatial.stage.TraceStageGateway
-import io.github.boulea7.tracespace.state.StageError
 import io.github.boulea7.tracespace.state.TraceSessionController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -76,36 +73,5 @@ fun rememberTraceActions(
     val scope = rememberCoroutineScope()
     return remember(controller, feedback, navigator, scope) {
         TraceActions(controller, feedback, navigator, scope)
-    }
-}
-
-/**
- * 「开始标定 / 进入舞台」的统一点击处理：先确保 SPATIAL_DATA 权限
- * （已授予直接进；未授予弹系统请求；拒绝映射 NEED_PERMISSION 错误条 +
- * 系统设置引导），再经 [TraceActions.launchStage] 打开 Stage。
- */
-@Composable
-fun rememberStageLauncher(
-    controller: TraceSessionController,
-    feedback: TraceFeedback,
-    actions: TraceActions,
-): () -> Unit {
-    val context = LocalContext.current
-    return remember(controller, actions, context) {
-        {
-            feedback.commit()
-            val activity = LaunchActivity.from(context)
-            if (activity?.hasSpatialDataPermission() == true) {
-                actions.launchStage()
-            } else {
-                activity?.requestSpatialDataPermission { granted ->
-                    if (granted) {
-                        actions.launchStage()
-                    } else {
-                        controller.reportStageError(StageError.NEED_PERMISSION)
-                    }
-                } ?: controller.reportStageError(StageError.NEED_PERMISSION)
-            }
-        }
     }
 }

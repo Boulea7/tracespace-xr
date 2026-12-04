@@ -86,6 +86,9 @@ class TraceCopy internal constructor(
     val adjHidden: String get() = this[TraceCopyKeys.ADJ_HIDDEN]
     val permissionExplain: String get() = this[TraceCopyKeys.PERMISSION_EXPLAIN]
     val permissionDenied: String get() = this[TraceCopyKeys.PERMISSION_DENIED]
+    val permissionRationaleTitle: String get() = this[TraceCopyKeys.PERMISSION_RATIONALE_TITLE]
+    val permissionRationaleContinue: String get() = this[TraceCopyKeys.PERMISSION_RATIONALE_CONTINUE]
+    val permissionRationaleNotNow: String get() = this[TraceCopyKeys.PERMISSION_RATIONALE_NOT_NOW]
     val openSystemSettings: String get() = this[TraceCopyKeys.OPEN_SYSTEM_SETTINGS]
     val stageNeedPermission: String get() = this[TraceCopyKeys.STAGE_NEED_PERMISSION]
     val stageNoTracking: String get() = this[TraceCopyKeys.STAGE_NO_TRACKING]
@@ -411,6 +414,9 @@ object TraceCopyKeys {
     const val ADJ_HIDDEN = "adj_hidden"
     const val PERMISSION_EXPLAIN = "permission_explain"
     const val PERMISSION_DENIED = "permission_denied"
+    const val PERMISSION_RATIONALE_TITLE = "permission_rationale_title"
+    const val PERMISSION_RATIONALE_CONTINUE = "permission_rationale_continue"
+    const val PERMISSION_RATIONALE_NOT_NOW = "permission_rationale_not_now"
     const val OPEN_SYSTEM_SETTINGS = "open_system_settings"
     const val STAGE_NEED_PERMISSION = "stage_need_permission"
     const val STAGE_NO_TRACKING = "stage_no_tracking"
@@ -528,7 +534,9 @@ object TraceCopyKeys {
         REMOVE_CONFIRM_BODY, REMOVE, START_CALIBRATION, START_CALIBRATION_DESC,
         OPEN_CALIBRATION_SHEET, OPEN_CALIBRATION_SHEET_DESC, ADJUSTMENT_SUMMARY,
         ADJ_OPACITY, ADJ_SCALE, ADJ_ROTATION, ADJ_INK, ADJ_LOCKED, ADJ_HIDDEN,
-        PERMISSION_EXPLAIN, PERMISSION_DENIED, OPEN_SYSTEM_SETTINGS,
+        PERMISSION_EXPLAIN, PERMISSION_DENIED,
+        PERMISSION_RATIONALE_TITLE, PERMISSION_RATIONALE_CONTINUE, PERMISSION_RATIONALE_NOT_NOW,
+        OPEN_SYSTEM_SETTINGS,
         STAGE_NEED_PERMISSION, STAGE_NO_TRACKING, STAGE_UNAVAILABLE, READY_HINT,
         ART_THUMB_DESC_PREFIX, SELECTED_BADGE,
         CAL_SHEET_TITLE, CAL_SHEET_INTRO, CAL_STEP1_TITLE, CAL_STEP1_CARD_TITLE, CAL_STEP1_BODY,
@@ -617,8 +625,11 @@ object TraceI18n {
         TraceCopyKeys.ADJ_INK to "线稿色",
         TraceCopyKeys.ADJ_LOCKED to "已锁定",
         TraceCopyKeys.ADJ_HIDDEN to "已隐藏",
-        TraceCopyKeys.PERMISSION_EXPLAIN to "需要「空间数据」权限：用于识别纸面 / 墙面的平面与头部位置；图片不会离开头显。",
-        TraceCopyKeys.PERMISSION_DENIED to "需要空间数据权限才能标定。可在系统设置中打开「空间数据」后重试。",
+        TraceCopyKeys.PERMISSION_EXPLAIN to "标定需要「空间数据」权限：头显用它识别纸面 / 墙面的平面和头部位置，才能把线稿对齐到真实尺寸。应用不读取相机画面，图片不会离开头显。",
+        TraceCopyKeys.PERMISSION_DENIED to "未授予「空间数据」权限，无法标定。请在系统设置中允许该权限，返回后点「重试」。",
+        TraceCopyKeys.PERMISSION_RATIONALE_TITLE to "为什么需要空间数据权限？",
+        TraceCopyKeys.PERMISSION_RATIONALE_CONTINUE to "继续",
+        TraceCopyKeys.PERMISSION_RATIONALE_NOT_NOW to "暂不",
         TraceCopyKeys.OPEN_SYSTEM_SETTINGS to "打开系统设置",
         TraceCopyKeys.STAGE_NEED_PERMISSION to "需要空间数据权限",
         TraceCopyKeys.STAGE_NO_TRACKING to "当前系统未提供空间跟踪",
@@ -787,8 +798,11 @@ object TraceI18n {
         TraceCopyKeys.ADJ_INK to "Line color",
         TraceCopyKeys.ADJ_LOCKED to "Locked",
         TraceCopyKeys.ADJ_HIDDEN to "Hidden",
-        TraceCopyKeys.PERMISSION_EXPLAIN to "Spatial Data permission is needed to detect paper/wall planes and head pose. Images never leave the headset.",
-        TraceCopyKeys.PERMISSION_DENIED to "Spatial Data permission is required for calibration. Enable it in system settings and retry.",
+        TraceCopyKeys.PERMISSION_EXPLAIN to "Calibration needs Spatial Data permission so the headset can detect paper/wall planes and your head pose and align the art to real size. The app never reads camera frames; images stay on the headset.",
+        TraceCopyKeys.PERMISSION_DENIED to "Spatial Data permission is required for calibration. Allow it in system settings, then return and tap Retry.",
+        TraceCopyKeys.PERMISSION_RATIONALE_TITLE to "Why Spatial Data permission?",
+        TraceCopyKeys.PERMISSION_RATIONALE_CONTINUE to "Continue",
+        TraceCopyKeys.PERMISSION_RATIONALE_NOT_NOW to "Not now",
         TraceCopyKeys.OPEN_SYSTEM_SETTINGS to "Open system settings",
         TraceCopyKeys.STAGE_NEED_PERMISSION to "Spatial Data permission required",
         TraceCopyKeys.STAGE_NO_TRACKING to "Spatial tracking is not provided by this system",

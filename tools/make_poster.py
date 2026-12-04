@@ -50,6 +50,34 @@ except ImportError:  # pragma: no cover
     )
     raise SystemExit(2)
 
+# ``python3 -I script.py`` (isolated mode implies -P on Python 3.11+) does not
+# prepend the script's own directory to sys.path; ensure the sibling
+# cjk_wrap module is importable both when this file is run as a script and when
+# it is imported by the unittest suite (which already inserts tools/).
+_TOOLS_DIR = Path(__file__).resolve().parent
+if str(_TOOLS_DIR) not in sys.path:
+    sys.path.insert(0, str(_TOOLS_DIR))
+
+# The Pillow-free CJK wrapping core (tokenizer, greedy ``wrap_text`` and the
+# 避头尾 kinsoku rules) lives in ``cjk_wrap.py`` (ported from the VibeLab
+# starter template, with ``tools/test_cjk_wrap.py`` covering it under
+# ``python3 -I``). The names are re-exported here so callers/tests using
+# ``make_poster.wrap_text`` and friends keep working.
+from cjk_wrap import (  # noqa: E402
+    CJK_UNBREAKABLE_WORDS,
+    KINSUKU_LINE_END_FORBIDDEN,
+    KINSUKU_LINE_START_FORBIDDEN,
+    _CJK_PUNCT_CHARS,
+    _CJK_PUNCT_RANGES,
+    _WrapToken,
+    _render_tokens,
+    apply_kinsoku,
+    is_cjk_punct_char,
+    is_han_char,
+    tokenize_cjk,
+    wrap_text,
+)
+
 W, H = 2560, 1440
 SQUARE = 1024
 MAX_JPG_BYTES = 5 * 1024 * 1024
@@ -117,55 +145,21 @@ def text_width(draw: ImageDraw.ImageDraw, text: str, font: ImageFont.ImageFont) 
     return box[2] - box[0]
 
 
-def _tokenize(text: str) -> list[tuple[str, str]]:
-    """Split text into CJK characters, Latin words, whitespace and newlines."""
-    tokens: list[tuple[str, str]] = []
-    i = 0
-    while i < len(text):
-        ch = text[i]
-        if ch == "\n":
-            tokens.append(("nl", ch))
-            i += 1
-        elif ch.isspace():
-            j = i
-            while j < len(text) and text[j].isspace():
-                j += 1
-            tokens.append(("space", text[i:j]))
-            i = j
-        elif ord(ch) > 0x2E7F:  # CJK ideographs and full-width punctuation
-            tokens.append(("cjk", ch))
-            i += 1
-        else:
-            j = i
-            while j < len(text) and not text[j].isspace() and ord(text[j]) <= 0x2E7F:
-                j += 1
-            tokens.append(("word", text[i:j]))
-            i = j
-    return tokens
+# CJK-aware wrapping core (tokenizer, greedy ``wrap_text`` and the
+# 避头尾 kinsoku rules) lives in ``cjk_wrap.py`` and is re-exported at the
+# top of this module; ``wrap_cjk`` below is the Pillow adapter used by the
+# poster and detail-series renderers.
 
 
 def wrap_cjk(draw: ImageDraw.ImageDraw, text: str, font: ImageFont.ImageFont, max_width: int) -> list[str]:
-    """Greedy wrap that breaks CJK per character but keeps Latin words intact."""
-    lines: list[str] = []
-    current = ""
-    for kind, token in _tokenize(text):
-        if kind == "nl":
-            lines.append(current.rstrip())
-            current = ""
-            continue
-        if kind == "space":
-            if current and not current.endswith(" "):
-                current += " "
-            continue
-        candidate = current + token
-        if text_width(draw, candidate, font) <= max_width or not current.strip():
-            current = candidate
-        else:
-            lines.append(current.rstrip())
-            current = token
-    if current.strip():
-        lines.append(current.rstrip())
-    return lines
+    """Wrap ``text`` to ``max_width`` pixels using the loaded Pillow font.
+
+    Delegates to :func:`cjk_wrap.wrap_text`: ASCII/Latin runs stay atomic,
+    common Chinese words stay unbroken, greedy breaks prefer punctuation /
+    spaces, and the kinsoku pass guarantees closing punctuation never starts a
+    line and opening brackets never end one.
+    """
+    return wrap_text(text, int(max_width), lambda line: text_width(draw, line, font))
 
 
 def draw_text_block(

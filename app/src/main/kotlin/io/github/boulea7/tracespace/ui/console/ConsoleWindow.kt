@@ -1,6 +1,5 @@
 package io.github.boulea7.tracespace.ui.console
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,18 +17,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.input.key.KeyEventType
@@ -45,7 +36,6 @@ import androidx.compose.ui.unit.dp
 import com.pico.spatial.ui.platform.containers.LocalSpatialNavigator
 import io.github.boulea7.tracespace.core.AdjustmentLimits
 import io.github.boulea7.tracespace.core.AdjustmentsRules
-import io.github.boulea7.tracespace.core.CalibrationConstants
 import io.github.boulea7.tracespace.core.CalibrationStatus
 import io.github.boulea7.tracespace.core.TraceStatusKey
 import io.github.boulea7.tracespace.core.cornerProgressNumber
@@ -57,6 +47,7 @@ import io.github.boulea7.tracespace.tokens.traceGlassSurface
 import io.github.boulea7.tracespace.ui.TraceActions
 import io.github.boulea7.tracespace.ui.TraceFeedback
 import io.github.boulea7.tracespace.ui.components.InkSwatchRow
+import io.github.boulea7.tracespace.ui.components.StageCornerGuide
 import io.github.boulea7.tracespace.ui.components.TraceBadge
 import io.github.boulea7.tracespace.ui.components.TraceButton
 import io.github.boulea7.tracespace.ui.components.TraceErrorBanner
@@ -68,11 +59,11 @@ import io.github.boulea7.tracespace.ui.components.TraceSliderRow
 import io.github.boulea7.tracespace.ui.components.TraceSwitchRow
 import io.github.boulea7.tracespace.ui.components.TraceTone
 import io.github.boulea7.tracespace.ui.components.TraceIcons
+import io.github.boulea7.tracespace.ui.components.rememberRecalibrateArm
 import io.github.boulea7.tracespace.ui.components.traceRotationKeyAdjust
 import io.github.boulea7.tracespace.ui.rememberStageLaunchGate
 import io.github.boulea7.tracespace.ui.rememberTraceActions
 import io.github.boulea7.tracespace.ui.rememberTraceFeedback
-import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 /**
@@ -140,23 +131,8 @@ internal fun ConsoleContent(
     val context = LocalContext.current
 
     // 重新标定二次确认：3 秒内再点成立，超时自动恢复（SPEC §5.5）。
-    var recalArmed by remember { mutableStateOf(false) }
-    LaunchedEffect(recalArmed) {
-        if (recalArmed) {
-            delay(CalibrationConstants.RECALIBRATE_CONFIRM_MS.toLong())
-            recalArmed = false
-        }
-    }
-
-    fun performRecalibrate() {
-        feedback.commit()
-        if (recalArmed) {
-            recalArmed = false
-            controller.confirmRecalibrate()
-        } else {
-            recalArmed = true
-        }
-    }
+    // 武装状态 / 计时由共享句柄持有，Stage HUD 复用同一实现。
+    val recalArm = rememberRecalibrateArm { controller.confirmRecalibrate() }
 
     val cornerIndex = when (state.calibrationStatus) {
         CalibrationStatus.CALIBRATED, CalibrationStatus.RESTORED -> 3
@@ -215,7 +191,11 @@ internal fun ConsoleContent(
                             controller.setLocked(!locked); true
                         }
                         Key.R -> {
-                            if (!locked) performRecalibrate(); true
+                            if (!locked) {
+                                feedback.commit()
+                                recalArm.armOrConfirm()
+                            }
+                            true
                         }
                         Key.Escape -> {
                             onClose(); true
@@ -289,7 +269,7 @@ internal fun ConsoleContent(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(TraceTokens.Space16),
                 ) {
-                    CornerGuide(corner = cornerIndex, modifier = Modifier.size(86.dp, 62.dp))
+                    StageCornerGuide(corner = cornerIndex, modifier = Modifier.size(86.dp, 62.dp))
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -478,9 +458,12 @@ internal fun ConsoleContent(
                             modifier = Modifier.height(60.dp),
                         )
                         TraceButton(
-                            text = if (recalArmed) copy.recalibrateArmed else copy.recalibrate,
-                            onClick = { if (!locked) performRecalibrate() },
-                            tone = if (recalArmed) TraceTone.DANGER else TraceTone.SECONDARY,
+                            text = if (recalArm.armed) copy.recalibrateArmed else copy.recalibrate,
+                            onClick = {
+                                feedback.commit()
+                                if (!locked) recalArm.armOrConfirm()
+                            },
+                            tone = if (recalArm.armed) TraceTone.DANGER else TraceTone.SECONDARY,
                             leadingIcon = TraceIcons.Refresh,
                             enabled = !locked,
                             contentDescription = copy.recalibrateDesc,
@@ -494,36 +477,5 @@ internal fun ConsoleContent(
         }
 
         launchGate.Host(opaque = opaque)
-    }
-}
-
-/** 三点角点进度图（与 tracing-table CornerGuide 同构，色板换 TraceTokens）。 */
-@Composable
-private fun CornerGuide(corner: Int, modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier) {
-        val inset = 9.dp.toPx()
-        val topLeft = Offset(inset, inset)
-        val topRight = Offset(size.width - inset, inset)
-        val bottomLeft = Offset(inset, size.height - inset)
-        drawRoundRect(
-            color = TraceTokens.JadeMist,
-            topLeft = topLeft,
-            size = Size(topRight.x - topLeft.x, bottomLeft.y - topLeft.y),
-            cornerRadius = CornerRadius(4.dp.toPx()),
-        )
-        listOf(topLeft, topRight, bottomLeft).forEachIndexed { index, point ->
-            when {
-                index < corner -> {
-                    drawCircle(TraceTokens.Jade, radius = 3.dp.toPx(), center = point)
-                }
-                index == corner -> {
-                    drawCircle(Color.White, radius = 9.dp.toPx(), center = point)
-                    drawCircle(TraceTokens.Jade, radius = 6.dp.toPx(), center = point)
-                }
-                else -> {
-                    drawCircle(TraceTokens.HairlineStrong, radius = 3.dp.toPx(), center = point)
-                }
-            }
-        }
     }
 }

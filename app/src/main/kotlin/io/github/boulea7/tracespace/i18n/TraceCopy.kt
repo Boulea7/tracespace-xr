@@ -173,6 +173,8 @@ class TraceCopy internal constructor(
     val stageMarkHint: String get() = this[TraceCopyKeys.STAGE_MARK_HINT]
     /** 标定完成后的精度自检与微调引导（长句；CALIB_DONE 短句保留给 live region）。 */
     val calibDoneHint: String get() = this[TraceCopyKeys.CALIB_DONE_HINT]
+    /** Stage 退出（closeStage / 场景失败自动关闭）抛异常或失败时的兜底提示（interaction #18）。 */
+    val stageExitFailed: String get() = this[TraceCopyKeys.STAGE_EXIT_FAILED]
 
     // ---- W2 控制台 ----
     val calStatusTitle: String get() = this[TraceCopyKeys.CAL_STATUS_TITLE]
@@ -490,6 +492,8 @@ object TraceCopyKeys {
     const val STAGE_MARK_HINT = "stage_mark_hint"
     /** 标定完成后的精度自检句（HUD 已完成分支，区别于短状态 CALIB_DONE）。 */
     const val CALIB_DONE_HINT = "calib_done_hint"
+    /** Stage 退出失败兜底行（系统返回键 / 再点退出）。 */
+    const val STAGE_EXIT_FAILED = "stage_exit_failed"
     const val CAL_STATUS_TITLE = "cal_status_title"
     const val STATUS_NO_REFERENCE = "status_no_reference"
     const val STATUS_LOCKED_SHORT = "status_locked_short"
@@ -559,7 +563,7 @@ object TraceCopyKeys {
         STAGE_HUD_TITLE, STAGE_HUD_SUBTITLE, STAGE_EXIT, STAGE_OPEN_CONSOLE,
         STAGE_MARK_COUNTDOWN, STAGE_MARK_NOW, STAGE_RETAKE_CORNERS,
         STAGE_WAIT_PLANES, STAGE_WAIT_HEAD, STAGE_SCENE_FAILED, STAGE_MARK_HINT,
-        CALIB_DONE_HINT,
+        CALIB_DONE_HINT, STAGE_EXIT_FAILED,
         CAL_STATUS_TITLE, STATUS_NO_REFERENCE, STATUS_LOCKED_SHORT, STATUS_CALIBRATING, STATUS_CALIBRATED,
         STATUS_RECOVERING, STATUS_INVALID, STATUS_RESTORED,
         ENTER_STAGE, ENTER_STAGE_DESC, RECALIBRATE, RECALIBRATE_ARMED, RECALIBRATE_DESC,
@@ -712,6 +716,7 @@ object TraceI18n {
         TraceCopyKeys.STAGE_SCENE_FAILED to "绘图表面无法显示，请退出后重新打开。",
         TraceCopyKeys.STAGE_MARK_HINT to "对准角点后，用手柄射线点「立即取点」（或捏合 / 扳机）；也可启动 3 秒倒计时，留出转头时间。键盘：Space / Enter 取点，H 隐藏，L 锁定，R 重标，Esc 退出。",
         TraceCopyKeys.CALIB_DONE_HINT to "标定完成。请核对投影线稿与纸面 100 mm 方框是否重合：偏大 / 偏小用「大小」微调；两条边不平行请「重新标定」。",
+        TraceCopyKeys.STAGE_EXIT_FAILED to "退出失败，请按系统返回键，或再点一次退出。",
         TraceCopyKeys.CAL_STATUS_TITLE to "标定状态",
         TraceCopyKeys.STATUS_NO_REFERENCE to "待标定",
         TraceCopyKeys.STATUS_LOCKED_SHORT to "参考图已锁定",
@@ -884,6 +889,7 @@ object TraceI18n {
         TraceCopyKeys.STAGE_SCENE_FAILED to "The drawing surface could not be displayed; exit and reopen.",
         TraceCopyKeys.STAGE_MARK_HINT to "Aim at a corner, then point the controller ray at Mark now and press trigger / pinch; or start the 3-second countdown to give yourself time. Keyboard: Space / Enter mark, H hide, L lock, R recalibrate, Esc exit.",
         TraceCopyKeys.CALIB_DONE_HINT to "Calibration complete. Check that the projected art lines up with the 100 mm box on the sheet: use Scale to fix size, or Recalibrate if the edges are not parallel.",
+        TraceCopyKeys.STAGE_EXIT_FAILED to "Could not exit the stage. Use the system back button or tap Exit again.",
         TraceCopyKeys.CAL_STATUS_TITLE to "Calibration status",
         TraceCopyKeys.STATUS_NO_REFERENCE to "Not calibrated yet",
         TraceCopyKeys.STATUS_LOCKED_SHORT to "Reference locked",

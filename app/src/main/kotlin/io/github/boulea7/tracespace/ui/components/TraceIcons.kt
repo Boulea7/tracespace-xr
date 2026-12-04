@@ -335,4 +335,23 @@ object TraceIcons {
             }
         }
     }
+
+    /** 减号（旋转 / 步进 −；与滑块行旧私有矢量同几何）。 */
+    val Minus: ImageVector by lazy {
+        builder("TraceMinus") {
+            strokePath(lineWidth = 2.2f) {
+                moveTo(5f, 12f); lineTo(19f, 12f)
+            }
+        }
+    }
+
+    /** 加号（旋转 / 步进 ＋；与滑块行旧私有矢量同几何）。 */
+    val Plus: ImageVector by lazy {
+        builder("TracePlus") {
+            strokePath(lineWidth = 2.2f) {
+                moveTo(12f, 5f); lineTo(12f, 19f)
+                moveTo(5f, 12f); lineTo(19f, 12f)
+            }
+        }
+    }
 }

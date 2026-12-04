@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,13 +31,16 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -45,12 +49,17 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.pico.spatial.ui.platform.containers.LocalSpatialNavigator
 import io.github.boulea7.tracespace.core.AdjustmentLimits
+import io.github.boulea7.tracespace.core.Adjustments
+import io.github.boulea7.tracespace.core.AdjustmentsRules
 import io.github.boulea7.tracespace.core.CalibrationStatus
+import io.github.boulea7.tracespace.core.InkColor
+import io.github.boulea7.tracespace.core.InkSelectionPolicy
 import io.github.boulea7.tracespace.core.TraceIntent
 import io.github.boulea7.tracespace.core.cornerProgressNumber
 import io.github.boulea7.tracespace.spatial.stage.StageScene
@@ -62,13 +71,19 @@ import io.github.boulea7.tracespace.state.StageError
 import io.github.boulea7.tracespace.state.TraceSessionController
 import io.github.boulea7.tracespace.tokens.TraceTokens
 import io.github.boulea7.tracespace.tokens.traceGlassSurface
+import io.github.boulea7.tracespace.ui.TraceFeedback
+import io.github.boulea7.tracespace.ui.components.InkSwatchRow
+import io.github.boulea7.tracespace.ui.components.RecalibrateArmHandle
+import io.github.boulea7.tracespace.ui.components.StageCornerGuide
 import io.github.boulea7.tracespace.ui.components.TraceBadge
 import io.github.boulea7.tracespace.ui.components.TraceButton
+import io.github.boulea7.tracespace.ui.components.TraceErrorBanner
 import io.github.boulea7.tracespace.ui.components.TraceIconButton
 import io.github.boulea7.tracespace.ui.components.TraceMeta
 import io.github.boulea7.tracespace.ui.components.TraceSectionTitle
 import io.github.boulea7.tracespace.ui.components.TraceTone
 import io.github.boulea7.tracespace.ui.components.TraceIcons
+import io.github.boulea7.tracespace.ui.components.rememberRecalibrateArm
 import io.github.boulea7.tracespace.ui.rememberTraceActions
 import io.github.boulea7.tracespace.ui.rememberTraceFeedback
 import kotlinx.coroutines.launch
@@ -107,6 +122,14 @@ fun PaperStageContent(controller: TraceSessionController) {
     val state by controller.state.collectAsState()
     val reference = state.current
     val paperBitmap = rememberStageReferenceBitmap(reference)
+
+    // 重标 3 秒武装两态由 Stage 外壳持有（SPEC §5.5 / §8）：HUD 按钮与
+    // 键盘 R 共用同一 handle；第二次确认走 runtime.requestRecalibrate()。
+    val recalArm = rememberRecalibrateArm { runtime.requestRecalibrate() }
+
+    // 退出失败兜底（interaction #18）：closeStage 抛异常时在 HUD 显示
+    // STAGE_EXIT_FAILED Warn 行，引导系统返回键或再点退出。
+    var exitFailed by remember { mutableStateOf(false) }
 
     // 线稿增强遮罩：IO 像素管线 + referenceId/强度桶 LRU 缓存；W2 控制台
     // 的开关 / 强度 / 五色经共享 state 即时作用到 Stage 纸面实体。
@@ -150,15 +173,21 @@ fun PaperStageContent(controller: TraceSessionController) {
     }
 
     // 场景 ECS 失败对齐上游：置失败态后关闭 Stage，W1 错误条可重试。
+    // closeStage 异常（容器已销毁 / SDK 拒绝）时不静默：置 exitFailed，
+    // HUD 给出系统返回键 / 再点退出的兜底提示（interaction #18）。
     LaunchedEffect(ui.sceneFailed) {
         if (ui.sceneFailed) {
-            runCatching { navigator.closeStage() }
+            val closed = runCatching { navigator.closeStage() }.isSuccess
+            if (!closed) exitFailed = true
         }
     }
 
     val exitStage: () -> Unit = {
         feedback.close()
-        scope.launch { runCatching { navigator.closeStage() } }
+        scope.launch {
+            val closed = runCatching { navigator.closeStage() }.isSuccess
+            if (!closed) exitFailed = true
+        }
     }
     val openConsole: () -> Unit = {
         feedback.select()
@@ -168,7 +197,7 @@ fun PaperStageContent(controller: TraceSessionController) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .stageKeyBindings(controller, runtime, exitStage),
+            .stageKeyBindings(controller, runtime, recalArm, exitStage),
     ) {
         StageScene(
             art = StageSceneArt(
@@ -186,6 +215,9 @@ fun PaperStageContent(controller: TraceSessionController) {
                     controller = controller,
                     onOpenConsole = openConsole,
                     onExit = exitStage,
+                    recalArm = recalArm,
+                    exitFailed = exitFailed,
+                    onDismissExitFailed = { exitFailed = false },
                     hud = StageHudState(
                         countdownSeconds = ui.countdownSeconds,
                         countdownRunning = ui.countdownRunning,
@@ -201,6 +233,7 @@ fun PaperStageContent(controller: TraceSessionController) {
                     onRetake = runtime::retakeCorners,
                     onRecalibrate = runtime::requestRecalibrate,
                     onRetryTracking = runtime::restartTracking,
+                    feedbackOverride = feedback,
                 )
             },
         )
@@ -248,12 +281,30 @@ internal fun StageCalibrationContent(
     onRetake: () -> Unit = {},
     onRecalibrate: () -> Unit = {},
     onRetryTracking: () -> Unit = {},
+    /**
+     * 快捷调整行的刻意提交反馈。生产由 [PaperStageContent] 传入真实
+     * [TraceFeedback]（平台触觉 / 音效）；JVM 截图宿主省略时退化为
+     * null 平台双保险（点击回调在帧测试中不会触发）。
+     */
+    feedbackOverride: TraceFeedback? = null,
+    /**
+     * 重标 3 秒武装句柄。生产由 [PaperStageContent] 持有并同时驱动键盘 R；
+     * JVM 截图宿主省略时使用独立的未武装句柄（武装态帧由
+     * [StageRecalibrateButton] 直接渲染）。
+     */
+    recalArm: RecalibrateArmHandle = rememberRecalibrateArm { onRecalibrate() },
+    /** 退出失败兜底提示（[PaperStageContent] catch closeStage 后置位）。 */
+    exitFailed: Boolean = false,
+    onDismissExitFailed: () -> Unit = {},
     cardMaxHeight: Dp = TraceTokens.StageHudMaxHeight,
 ) {
     val state by controller.state.collectAsState()
     val copy = controller.copy
     val opaque = state.settings.reduceTransparency
     val locked = state.adjustments.locked
+    val feedback = feedbackOverride ?: remember(controller) {
+        TraceFeedback(haptic = null, cue = null) { controller.value.settings }
+    }
 
     // 倒计时切换按钮的无障碍名称必须与当前动作同源：运行中可见文本是
     // 「取消倒计时 / Cancel countdown」，contentDescription 不能恒为启动动作。
@@ -346,6 +397,9 @@ internal fun StageCalibrationContent(
             horizontalArrangement = Arrangement.spacedBy(TraceTokens.Space12),
         ) {
             TraceBadge(text = statusLabel, tone = statusTone)
+            // 与 W2 状态卡同一个 CornerGuide（86×62 dp）：record 后 Read
+            // 复核 Badge / 角点图 / 进度文字在 556 dp 卡内不挤压。
+            StageCornerGuide(corner = cornerIndex, modifier = Modifier.size(86.dp, 62.dp))
             TraceMeta(
                 // 进度计数走 1 基角号（首点「角点 1/3」）；上面的 0 基
                 // cornerIndex 仍只用于「重新取点」按钮显隐等 CornerGuide 语义。
@@ -363,6 +417,17 @@ internal fun StageCalibrationContent(
             fontWeight = FontWeight.Medium,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         )
+
+        // 退出失败兜底 Warn 行（interaction #18）：不阻断 HUD，可关闭；
+        // 主路径仍是系统返回键 / 再点退出。
+        if (exitFailed) {
+            TraceErrorBanner(
+                message = copy.stageExitFailed,
+                dismissDescription = copy.close,
+                onDismiss = onDismissExitFailed,
+                tone = TraceTone.WARN,
+            )
+        }
 
         when {
             hud.sceneFailed -> {
@@ -454,20 +519,48 @@ internal fun StageCalibrationContent(
             else -> {
                 // CALIBRATED / RESTORED / INVALID / NO_REFERENCE：纸面已由
                 // StageScene 按 frame 渲染；HUD 提供重标 / 控制台 / 退出。
+                val completed = state.calibrationStatus == CalibrationStatus.CALIBRATED ||
+                    state.calibrationStatus == CalibrationStatus.RESTORED
+                if (completed) {
+                    // 已完成分支的等价高频快捷行（SPEC §8 / 升级 U2/U3）：
+                    // 五色 + 隐藏 / 锁定 / 旋转 ±1，全部在卡片 400 dp
+                    // maxHeight 滚动内；锁定时变换 / 颜色控件禁用，reducer
+                    // 另有锁定守卫，隐藏与解锁仍可用。
+                    StageQuickAdjustSection(
+                        controller = controller,
+                        feedback = feedback,
+                        locked = locked,
+                    )
+                }
                 // 三按钮等宽行同样不放 leadingIcon，保证英文标签完整（见上）。
                 StageHudActionRow {
-                    TraceButton(
-                        text = copy.recalibrate,
-                        onClick = onRecalibrate,
-                        enabled = !locked,
-                        tone = if (state.calibrationStatus == CalibrationStatus.INVALID) {
-                            TraceTone.PRIMARY
-                        } else {
-                            TraceTone.FROST
-                        },
-                        contentDescription = copy.recalibrate,
-                        modifier = Modifier.weight(1f).height(TraceTokens.ButtonMinHeight),
-                    )
+                    if (completed) {
+                        // CALIBRATED / RESTORED：重标走 3 秒武装两态（按钮与
+                        // 键盘 R 共用 recalArm；SPEC §5.5 / §8 R 二次确认）。
+                        StageRecalibrateButton(
+                            armed = recalArm.armed,
+                            text = copy.recalibrate,
+                            armedText = copy.recalibrateArmed,
+                            onClick = { if (!locked) recalArm.armOrConfirm() },
+                            enabled = !locked,
+                            modifier = Modifier.weight(1f).height(TraceTokens.ButtonMinHeight),
+                        )
+                    } else {
+                        // INVALID / NO_REFERENCE：重标是恢复主路径，保持即时
+                        // PRIMARY（不武装），点击直接走 runtime.requestRecalibrate。
+                        TraceButton(
+                            text = copy.recalibrate,
+                            onClick = onRecalibrate,
+                            enabled = !locked,
+                            tone = if (state.calibrationStatus == CalibrationStatus.INVALID) {
+                                TraceTone.PRIMARY
+                            } else {
+                                TraceTone.FROST
+                            },
+                            contentDescription = copy.recalibrate,
+                            modifier = Modifier.weight(1f).height(TraceTokens.ButtonMinHeight),
+                        )
+                    }
                     TraceButton(
                         text = copy.stageOpenConsole,
                         onClick = onOpenConsole,
@@ -486,9 +579,7 @@ internal fun StageCalibrationContent(
                 // 标定完成精度自检句（onboarding §4.2/§4.3）：仅 CALIBRATED /
                 // RESTORED 显示；INVALID / NO_REFERENCE 不显示。CALIB_DONE 短句
                 // 仍保留给 live region 与 W2 状态卡，这里是完整的核对引导。
-                if (state.calibrationStatus == CalibrationStatus.CALIBRATED ||
-                    state.calibrationStatus == CalibrationStatus.RESTORED
-                ) {
+                if (completed) {
                     TraceMeta(
                         text = copy.calibDoneHint,
                         color = TraceTokens.WarnInk,
@@ -498,6 +589,126 @@ internal fun StageCalibrationContent(
                 TraceMeta(text = copy.keyboardHint, color = TraceTokens.TextMuted)
             }
         }
+    }
+}
+
+/**
+ * Stage HUD 重标按钮（武装两态）。抽成 internal 独立组合以便 JVM 商店帧
+ * 直接渲染武装态（`StoreScreenScreenshotTest.realStageRecalArmChinese`
+ * 产出 `real-stage-recal-arm-zh.png`）；生产树由
+ * [StageCalibrationContent] 已完成分支调用。
+ */
+@Composable
+internal fun StageRecalibrateButton(
+    armed: Boolean,
+    text: String,
+    armedText: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    TraceButton(
+        text = if (armed) armedText else text,
+        onClick = onClick,
+        tone = if (armed) TraceTone.DANGER else TraceTone.FROST,
+        enabled = enabled,
+        leadingIcon = TraceIcons.Refresh,
+        modifier = modifier,
+    )
+}
+
+/**
+ * 已完成标定 HUD 的快捷调整区（SPEC §8 等价高频操作）：
+ * 第一行五色 [InkSwatchRow]（纸白走 [InkSelectionPolicy] 兜底策略）；
+ * 第二行四个 60 dp [TraceIconButton]——隐藏/显示参考图、锁定/解锁、
+ * 旋转 −/＋（各 1°）。所有点击经 [TraceFeedback] 给刻意提交反馈。
+ */
+@Composable
+private fun StageQuickAdjustSection(
+    controller: TraceSessionController,
+    feedback: TraceFeedback,
+    locked: Boolean,
+) {
+    val state by controller.state.collectAsState()
+    val copy = controller.copy
+    Column(verticalArrangement = Arrangement.spacedBy(TraceTokens.Space8)) {
+        InkSwatchRow(
+            selected = state.adjustments.ink,
+            language = state.language,
+            label = copy.inkLabel,
+            enabled = !locked,
+            onSelect = { ink ->
+                feedback.select()
+                selectStageInk(controller, state.adjustments, ink)
+            },
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(TraceTokens.GapMin),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TraceIconButton(
+                icon = if (state.adjustments.visible) TraceIcons.EyeOff else TraceIcons.Eye,
+                contentDescription = copy.visibilityDesc,
+                onClick = {
+                    feedback.commit()
+                    controller.setVisible(!state.adjustments.visible)
+                },
+                modifier = Modifier.size(TraceTokens.IconButtonSize),
+            )
+            TraceIconButton(
+                icon = if (locked) TraceIcons.LockOpen else TraceIcons.Lock,
+                contentDescription = copy.lockDesc,
+                onClick = {
+                    feedback.lockToggle()
+                    controller.setLocked(!locked)
+                },
+                modifier = Modifier.size(TraceTokens.IconButtonSize),
+            )
+            TraceIconButton(
+                icon = TraceIcons.Minus,
+                contentDescription = "${copy.decreaseDesc}${copy.rotationLabel}",
+                onClick = {
+                    feedback.commit()
+                    controller.rotateBy(-AdjustmentLimits.ROTATION_STEP_DEG)
+                },
+                enabled = !locked,
+                iconSize = 22,
+                modifier = Modifier.size(TraceTokens.IconButtonSize),
+            )
+            TraceIconButton(
+                icon = TraceIcons.Plus,
+                contentDescription = "${copy.increaseDesc}${copy.rotationLabel}",
+                onClick = {
+                    feedback.commit()
+                    controller.rotateBy(AdjustmentLimits.ROTATION_STEP_DEG)
+                },
+                enabled = !locked,
+                iconSize = 22,
+                modifier = Modifier.size(TraceTokens.IconButtonSize),
+            )
+        }
+    }
+}
+
+/**
+ * Stage HUD 五色选择接线：先经 [InkSelectionPolicy] 算出纸白兜底后的目标
+ * 调整，再把选色与附带的增强 / 不透明度变更经 Controller 既有 setter 派发
+ * （锁定守卫在 reducer）。这是交互计划第 11 项「纸白兜底策略助手」在本批
+ * 的最近等价落地，后续引导项可直接复用 [InkSelectionPolicy]。
+ */
+private fun selectStageInk(
+    controller: TraceSessionController,
+    current: Adjustments,
+    ink: InkColor,
+) {
+    val target = InkSelectionPolicy.adjustmentsAfterInkSelected(current, ink)
+    controller.setInk(ink)
+    if (target.lineArtEnabled != current.lineArtEnabled) {
+        controller.setLineArtEnabled(target.lineArtEnabled)
+    }
+    if (target.opacity != current.opacity) {
+        controller.setOpacityPercent(AdjustmentsRules.opacityPercent(target.opacity))
     }
 }
 
@@ -513,57 +724,95 @@ private fun StageHudActionRow(content: @Composable RowScope.() -> Unit) {
 }
 
 /**
- * Stage 键盘等价通道（SPEC §8 等价表）：Space/Enter 立即取点（忽略长按
- * 重复）；H 隐藏 / 显示参考图；L 锁定 / 解锁；R 重标（锁定时拒绝）；
- * Esc 退出 Stage；←/→ 旋转 1°（Shift ±5°，走 Controller 锁定守卫）。
- * 预览阶段消费事件，避免触发 HUD 焦点按钮的默认点击。
+ * Stage 键盘等价通道（SPEC §8 等价表，KDoc 同步引用）：
+ *
+ * - **Space / Enter 焦点分流（问题 9）**：preview 阶段对 Space/Enter 一律
+ *   返回 false，不无条件消费；改由同一 Modifier 的 bubble [onKeyEvent]
+ *   处理 `KeyDown(repeatCount==0)` → [TraceStageRuntime.markCorner] 并消费。
+ *   这样当焦点在 HUD 按钮（如「立即取点」/「重新标定」）上时，Button 的
+ *   默认点击先在 bubble 链上消费该事件，外层 Box 的 bubble 处理器不再取点，
+ *   避免「按 Enter 同时触发焦点按钮和全局取点」的双动作；无焦点按钮时
+ *   Space/Enter 仍是全局立即取点路径。
+ * - H 隐藏 / 显示参考图；L 锁定 / 解锁；R 在 CALIBRATED/RESTORED 下走
+ *   3 秒武装两态（首次 [RecalibrateArmHandle.arm]，武装态内第二次经
+ *   [RecalibrateArmHandle.armOrConfirm] 触发重标），INVALID 等状态直接
+ *   请求重标；锁定时 R 拒绝。
+ * - Esc 退出 Stage；←/→ 旋转 1°（Shift ±5°，走 Controller 锁定守卫）。
+ *
+ * H/L/R/Esc/方向键保留 preview 全局处理：它们不是 HUD 按钮的默认激活键，
+ * 且需要在任意焦点位置生效。
  */
 private fun Modifier.stageKeyBindings(
     controller: TraceSessionController,
     runtime: TraceStageRuntime,
+    recalArm: RecalibrateArmHandle,
     onExit: () -> Unit,
-): Modifier = this.onPreviewKeyEvent { event ->
-    if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-    val native = event.nativeKeyEvent
-    when (event.key) {
-        Key.Spacebar, Key.Enter -> {
-            if (native.repeatCount == 0) runtime.markCorner()
-            true
-        }
-        Key.H -> {
-            controller.setVisible(!controller.value.adjustments.visible)
-            true
-        }
-        Key.L -> {
-            controller.setLocked(!controller.value.adjustments.locked)
-            true
-        }
-        Key.R -> {
-            if (!controller.value.adjustments.locked) runtime.requestRecalibrate()
-            true
-        }
-        Key.Escape -> {
-            onExit()
-            true
-        }
-        Key.DirectionLeft -> {
-            val delta = if (native.isShiftPressed) {
-                -AdjustmentLimits.ROTATION_SHIFT_STEP_DEG
-            } else {
-                -AdjustmentLimits.ROTATION_STEP_DEG
+): Modifier = this
+    .onPreviewKeyEvent { event ->
+        if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+        val native = event.nativeKeyEvent
+        when (event.key) {
+            // Space/Enter 不在 preview 消费：交给 bubble onKeyEvent 与焦点
+            // 按钮的默认点击做传播分流（见函数 KDoc）。
+            Key.Spacebar, Key.Enter -> false
+            Key.H -> {
+                controller.setVisible(!controller.value.adjustments.visible)
+                true
             }
-            controller.rotateBy(delta)
-            true
-        }
-        Key.DirectionRight -> {
-            val delta = if (native.isShiftPressed) {
-                AdjustmentLimits.ROTATION_SHIFT_STEP_DEG
-            } else {
-                AdjustmentLimits.ROTATION_STEP_DEG
+            Key.L -> {
+                controller.setLocked(!controller.value.adjustments.locked)
+                true
             }
-            controller.rotateBy(delta)
-            true
+            Key.R -> {
+                if (!controller.value.adjustments.locked) {
+                    val status = controller.value.calibrationStatus
+                    val completed = status == CalibrationStatus.CALIBRATED ||
+                        status == CalibrationStatus.RESTORED
+                    if (completed) {
+                        // 首次 R 只武装；武装态内第二次 R 经 armOrConfirm
+                        // 复位并执行 recalArm 的 onConfirm（requestRecalibrate）。
+                        if (recalArm.armed) recalArm.armOrConfirm() else recalArm.arm()
+                    } else {
+                        runtime.requestRecalibrate()
+                    }
+                }
+                true
+            }
+            Key.Escape -> {
+                onExit()
+                true
+            }
+            Key.DirectionLeft -> {
+                val delta = if (native.isShiftPressed) {
+                    -AdjustmentLimits.ROTATION_SHIFT_STEP_DEG
+                } else {
+                    -AdjustmentLimits.ROTATION_STEP_DEG
+                }
+                controller.rotateBy(delta)
+                true
+            }
+            Key.DirectionRight -> {
+                val delta = if (native.isShiftPressed) {
+                    AdjustmentLimits.ROTATION_SHIFT_STEP_DEG
+                } else {
+                    AdjustmentLimits.ROTATION_STEP_DEG
+                }
+                controller.rotateBy(delta)
+                true
+            }
+            else -> false
         }
-        else -> false
     }
-}
+    .onKeyEvent { event ->
+        // Bubble 阶段的 Space/Enter：仅处理首次按下（忽略长按重复）。
+        // 焦点按钮已消费的事件不会到达这里（Compose 传播链消费即止）。
+        if (event.type == KeyEventType.KeyDown &&
+            (event.key == Key.Spacebar || event.key == Key.Enter) &&
+            event.nativeKeyEvent.repeatCount == 0
+        ) {
+            runtime.markCorner()
+            true
+        } else {
+            false
+        }
+    }

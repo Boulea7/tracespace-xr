@@ -2,9 +2,15 @@ package io.github.boulea7.tracespace.screenshot
 
 import android.app.Application
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -18,12 +24,17 @@ import io.github.boulea7.tracespace.core.AppLanguage
 import io.github.boulea7.tracespace.i18n.TraceCopy
 import io.github.boulea7.tracespace.i18n.TraceI18n
 import io.github.boulea7.tracespace.state.TraceSessionController
+import io.github.boulea7.tracespace.tokens.TraceTokens
+import io.github.boulea7.tracespace.tokens.traceGlassSurface
 import io.github.boulea7.tracespace.ui.PermissionRationaleOverlay
 import io.github.boulea7.tracespace.ui.TraceActions
 import io.github.boulea7.tracespace.ui.TraceFeedback
+import io.github.boulea7.tracespace.ui.components.TraceMeta
+import io.github.boulea7.tracespace.ui.components.TraceSectionTitle
 import io.github.boulea7.tracespace.ui.console.ConsoleContent
 import io.github.boulea7.tracespace.ui.desk.TraceDeskContent
 import io.github.boulea7.tracespace.ui.stage.StageCalibrationContent
+import io.github.boulea7.tracespace.ui.stage.StageRecalibrateButton
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -60,7 +71,14 @@ import java.io.FileInputStream
  *   real-calibrated-en.png        completed CALIBRATED HUD in EN_US with the
  *                                post-calibration row (Recalibrate / Console /
  *                                Exit stage), the row where the long English
- *                                console label used to be clipped.
+ *                                console label used to be clipped; Item 1 adds
+ *                                the shared CornerGuide to the status row and
+ *                                the quick-adjust section (five ink swatches +
+ *                                hide/lock/rotation −/＋ icon buttons).
+ *   real-stage-recal-arm-zh.png   the extracted StageRecalibrateButton in its
+ *                                3-second armed state (DANGER tone,
+ *                                「再点一次确认清除当前标定」) inside a 556 dp
+ *                                HUD-width card; guards the armed label.
  *   real-console-adjusted-zh.png W2 console 620x720dp with opacity 72% /
  *                                scale 115% / rotation -12° and the top of
  *                                the adjustment card
@@ -131,6 +149,14 @@ class StoreScreenScreenshotTest {
     fun realCalibratedEnglish() {
         val controller = StoreScreenFixtures.calibratedController(AppLanguage.EN_US)
         captureStorePng("real-calibrated-en.png") { StageCaptureHost(controller) }
+    }
+
+    @Test
+    @Config(qualifiers = StoreScreenFixtures.STAGE_QUALIFIERS, application = Application::class)
+    fun realStageRecalArmChinese() {
+        captureStorePng("real-stage-recal-arm-zh.png") {
+            StageRecalArmCaptureHost(TraceI18n.ZH_CN)
+        }
     }
 
     @Test
@@ -277,17 +303,60 @@ class StoreScreenScreenshotTest {
                     onOpenConsole = { },
                     onExit = { },
                     // 商店静态帧完整收录加长后的双语副标题 / 取点 hint 与
-                    // 标定自检句；生产默认仍为 400 dp 滚动上限。
-                    cardMaxHeight = 560.dp,
+                    // 标定自检句；生产默认仍为 400 dp 滚动上限。Item 1 起
+                    // 已完成分支新增 CornerGuide 状态行与快捷调整区（五色 +
+                    // 四个 60 dp 图标钮），树高超过 560 dp，取景上限提到
+                    // 720 dp 以保证末行 keyboardHint 不被滚动裁切。
+                    cardMaxHeight = 720.dp,
                 )
+            }
+        }
+    }
+
+    /**
+     * Host for the Stage recalibrate 3-second armed state: renders the real
+     * extracted [StageRecalibrateButton] with `armed = true` and the settled
+     * Chinese armed copy (`再点一次确认清除当前标定`, DANGER tone) inside a
+     * 556 dp glass card matching the HUD width. The arm timer / keyboard R
+     * wiring is covered by compilation and the shared
+     * `rememberRecalibrateArm` semantics; this frame guards the armed label
+     * against clipping.
+     */
+    @Composable
+    private fun StageRecalArmCaptureHost(copy: TraceCopy) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            StoreBackdrop(modifier = Modifier.fillMaxSize())
+            Box(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .width(TraceTokens.StageHudWidth)
+                    .traceGlassSurface(
+                        shape = RoundedCornerShape(TraceTokens.RadiusWindow),
+                        fill = TraceTokens.GlassWindowStrong,
+                        opaque = false,
+                    )
+                    .padding(TraceTokens.CardPadding),
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(TraceTokens.Space16)) {
+                    TraceSectionTitle(text = copy.stageHudTitle)
+                    TraceMeta(text = copy.recalibrateDesc)
+                    StageRecalibrateButton(
+                        armed = true,
+                        text = copy.recalibrate,
+                        armedText = copy.recalibrateArmed,
+                        onClick = { },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(TraceTokens.ButtonMinHeight),
+                    )
+                }
             }
         }
     }
 
     /** Host for the 620x720dp W2 console content tree. */
     @Composable
-    private fun ConsoleCaptureHost(controller: TraceSessionController, initialScrollPx: Int) {
-        val feedback = remember(controller) {
+    private fun ConsoleCaptureHost(controller: TraceSessionController, initialScrollPx: Int) {        val feedback = remember(controller) {
             TraceFeedback(haptic = null, cue = null) { controller.value.settings }
         }
         val scope = rememberCoroutineScope()

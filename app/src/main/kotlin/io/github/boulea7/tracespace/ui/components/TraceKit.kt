@@ -20,10 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -337,7 +334,7 @@ fun TraceSliderRow(
             horizontalArrangement = Arrangement.spacedBy(TraceTokens.GapMin),
         ) {
             TraceIconButton(
-                icon = TraceIconsMinus,
+                icon = TraceIcons.Minus,
                 contentDescription = "$decreaseDescription$label",
                 onClick = onDecrease,
                 enabled = enabled && value > valueRange.start,
@@ -355,7 +352,7 @@ fun TraceSliderRow(
                     .semantics { contentDescription = label },
             )
             TraceIconButton(
-                icon = TraceIconsPlus,
+                icon = TraceIcons.Plus,
                 contentDescription = "$increaseDescription$label",
                 onClick = onIncrease,
                 enabled = enabled && value < valueRange.endInclusive,
@@ -363,33 +360,6 @@ fun TraceSliderRow(
             )
         }
     }
-}
-
-private val TraceIconsMinus: ImageVector by lazy {
-    ImageVector.Builder(
-        name = "TraceMinus", defaultWidth = 24.dp, defaultHeight = 24.dp,
-        viewportWidth = 24f, viewportHeight = 24f,
-    ).path(
-        fill = null,
-        stroke = SolidColor(TraceTokens.Ink1),
-        strokeLineWidth = 2.2f,
-        strokeLineCap = StrokeCap.Round,
-    ) { moveTo(5f, 12f); lineTo(19f, 12f) }.build()
-}
-
-private val TraceIconsPlus: ImageVector by lazy {
-    ImageVector.Builder(
-        name = "TracePlus", defaultWidth = 24.dp, defaultHeight = 24.dp,
-        viewportWidth = 24f, viewportHeight = 24f,
-    ).path(
-        fill = null,
-        stroke = SolidColor(TraceTokens.Ink1),
-        strokeLineWidth = 2.2f,
-        strokeLineCap = StrokeCap.Round,
-    ) {
-        moveTo(12f, 5f); lineTo(12f, 19f)
-        moveTo(5f, 12f); lineTo(19f, 12f)
-    }.build()
 }
 
 /** 空状态：图标 + 标题 + 完整说明 + 主动作。 */

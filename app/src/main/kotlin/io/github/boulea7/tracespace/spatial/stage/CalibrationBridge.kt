@@ -4,8 +4,10 @@
  * 把 `CalibrationMachine.mark` 的不可变结果翻译成 Stage runtime 可直接派发的
  * [TraceIntent] 序列与平面失效原因映射；本文件不持有协程 / Android / PICO
  * 类型，可在 JVM 单测中锁定三步推进、五类拒绝只发反馈不回退步骤、完成载荷
- * 与失效原因映射。1.8 s 反馈窗时长对齐参考内核 `TraceTracking.showFeedback`
- * 的 `feedbackUntil = now + 1800L`。
+ * 与失效原因映射。单次拒绝反馈窗为 3.5 s（glass 评审 interaction #14：
+ * 七条 20–30 字中英补救句需要可读时长；参考内核 `TraceTracking.showFeedback`
+ * 的 1.8 s `feedbackUntil` 是上游冻结值，本产品口径已加长，推进 / 成功 /
+ * 失效仍即时清反馈，超时由 runtime 兜底清除）。
  */
 package io.github.boulea7.tracespace.spatial.stage
 
@@ -17,8 +19,8 @@ import io.github.boulea7.tracespace.core.MarkInput
 import io.github.boulea7.tracespace.core.PaperFrame
 import io.github.boulea7.tracespace.core.TraceIntent
 
-/** 参考内核单次拒绝反馈的展示窗（毫秒）。 */
-const val STAGE_FEEDBACK_WINDOW_MS: Long = 1_800L
+/** 参考内核单次拒绝反馈的展示窗（毫秒）；本产品按补救句可读时长加长到 3.5 s。 */
+const val STAGE_FEEDBACK_WINDOW_MS: Long = 3_500L
 
 /** 一次取点经机器裁决后的桥接结果。 */
 sealed interface StageMarkOutcome {

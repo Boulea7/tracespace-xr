@@ -181,6 +181,8 @@ class TraceCopy internal constructor(
     val stageWaitPlanes: String get() = this[TraceCopyKeys.STAGE_WAIT_PLANES]
     /** 平面就绪但头部姿态缺失 / 过期阶段的状态句。 */
     val stageWaitHead: String get() = this[TraceCopyKeys.STAGE_WAIT_HEAD]
+    /** 启动 profile 自动恢复等待房间表面期间的 HUD 状态句（Item 4 问题 7）。 */
+    val stageRestoringProfile: String get() = this[TraceCopyKeys.STAGE_RESTORING_PROFILE]
     /** SpatialView / ECS 场景初始化或帧更新失败。 */
     val stageSceneFailed: String get() = this[TraceCopyKeys.STAGE_SCENE_FAILED]
     /** HUD 常驻的取点路径提示（倒计时 / 空格 / Enter）。 */
@@ -518,6 +520,8 @@ object TraceCopyKeys {
     const val STAGE_RETAKE_CORNERS = "stage_retake_corners"
     const val STAGE_WAIT_PLANES = "stage_wait_planes"
     const val STAGE_WAIT_HEAD = "stage_wait_head"
+    /** 启动 profile 恢复等待期状态句（HUD profileRestoring）。 */
+    const val STAGE_RESTORING_PROFILE = "stage_restoring_profile"
     const val STAGE_SCENE_FAILED = "stage_scene_failed"
     const val STAGE_MARK_HINT = "stage_mark_hint"
     /** 标定完成后的精度自检句（HUD 已完成分支，区别于短状态 CALIB_DONE）。 */
@@ -599,7 +603,8 @@ object TraceCopyKeys {
         ONBOARDING_PRIMARY, ONBOARDING_SECONDARY, ONBOARDING_FOOTER, ONBOARDING_REPLAY,
         STAGE_HUD_TITLE, STAGE_HUD_SUBTITLE, STAGE_EXIT, STAGE_OPEN_CONSOLE,
         STAGE_MARK_COUNTDOWN, STAGE_MARK_NOW, STAGE_RETAKE_CORNERS,
-        STAGE_WAIT_PLANES, STAGE_WAIT_HEAD, STAGE_SCENE_FAILED, STAGE_MARK_HINT,
+        STAGE_WAIT_PLANES, STAGE_WAIT_HEAD, STAGE_RESTORING_PROFILE,
+        STAGE_SCENE_FAILED, STAGE_MARK_HINT,
         CALIB_DONE_HINT, STAGE_EXIT_FAILED,
         CAL_STATUS_TITLE, STATUS_NO_REFERENCE, STATUS_LOCKED_SHORT, STATUS_CALIBRATING, STATUS_CALIBRATED,
         STATUS_RECOVERING, STATUS_INVALID, STATUS_RESTORED,
@@ -763,6 +768,7 @@ object TraceI18n {
         TraceCopyKeys.STAGE_RETAKE_CORNERS to "重新取点",
         TraceCopyKeys.STAGE_WAIT_PLANES to "正在启动平面跟踪，请缓慢环顾，让头显识别纸面或墙面。",
         TraceCopyKeys.STAGE_WAIT_HEAD to "正在等待头部跟踪，请保持头部稳定。",
+        TraceCopyKeys.STAGE_RESTORING_PROFILE to "正在恢复上次标定…",
         TraceCopyKeys.STAGE_SCENE_FAILED to "绘图表面无法显示，请退出后重新打开。",
         TraceCopyKeys.STAGE_MARK_HINT to "对准角点后，用手柄射线点「立即取点」（或捏合 / 扳机）；也可启动 3 秒倒计时，留出转头时间。键盘：Space / Enter 取点，H 隐藏，L 锁定，R 重标，Esc 退出。",
         TraceCopyKeys.CALIB_DONE_HINT to "标定完成。请核对投影线稿与纸面 100 mm 方框是否重合：偏大 / 偏小用「大小」微调；两条边不平行请「重新标定」。",
@@ -949,6 +955,7 @@ object TraceI18n {
         TraceCopyKeys.STAGE_RETAKE_CORNERS to "Retake corners",
         TraceCopyKeys.STAGE_WAIT_PLANES to "Starting plane tracking; look around slowly so the headset can recognize the paper or wall.",
         TraceCopyKeys.STAGE_WAIT_HEAD to "Waiting for head tracking; hold your head steady.",
+        TraceCopyKeys.STAGE_RESTORING_PROFILE to "Restoring your last calibration…",
         TraceCopyKeys.STAGE_SCENE_FAILED to "The drawing surface could not be displayed; exit and reopen.",
         TraceCopyKeys.STAGE_MARK_HINT to "Aim at a corner, then point the controller ray at Mark now and press trigger / pinch; or start the 3-second countdown to give yourself time. Keyboard: Space / Enter mark, H hide, L lock, R recalibrate, Esc exit.",
         TraceCopyKeys.CALIB_DONE_HINT to "Calibration complete. Check that the projected art lines up with the 100 mm box on the sheet: use Scale to fix size, or Recalibrate if the edges are not parallel.",

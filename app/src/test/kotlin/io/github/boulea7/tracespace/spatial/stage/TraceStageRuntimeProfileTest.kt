@@ -6,6 +6,7 @@ import io.github.boulea7.tracespace.core.CalibrationStatus
 import io.github.boulea7.tracespace.core.CalibrationStep
 import io.github.boulea7.tracespace.core.Clock
 import io.github.boulea7.tracespace.core.Adjustments
+import io.github.boulea7.tracespace.core.AdjustmentsRules
 import io.github.boulea7.tracespace.core.InkColor
 import io.github.boulea7.tracespace.core.PaperFrame
 import io.github.boulea7.tracespace.core.TraceIntent
@@ -667,6 +668,200 @@ class TraceStageRuntimeProfileTest {
             delay(150L)
             assertTrue(runtime.ui.value.frame != null)
             assertTrue(controller.value.calibrationStatus != CalibrationStatus.INVALID)
+        } finally {
+            runtime.close()
+        }
+    }
+
+    @Test
+    fun adjustmentsChangedInSessionAreNotRolledBackByRestore() = runBlocking {
+        // interaction 问题 6（同进程重进调整回退）：三点保存后同进程在 W2 改了
+        // 不透明度 / 墨色（adjustmentsTouchedInSession=true），同 controller 新建
+        // runtime 再次进入并自动恢复时，CalibrationRestored 载荷为 null，reducer
+        // 保留用户最新调整，而不是 profile 保存的默认 62% / 墨黑。
+        val clock = FakeClock(10_000L)
+        val controller = TraceSessionController()
+        val referenceId = controller.value.currentId
+        assertNotNull(referenceId)
+        controller.onStageOpened()
+
+        val planes1 = FakePlaneSource(loadAllResult = listOf(quad()))
+        val head1 = FakeHeadSource()
+        val runtime1 = TraceStageRuntime(controller, clock) { planes1 to head1 }
+        runtime1.start(this)
+        try {
+            waitUntil { planes1.subscriptions.isNotEmpty() && head1.listeners.isNotEmpty() }
+            calibrateThreeCorners(runtime1, head1, clock)
+            waitUntil { controller.value.calibrationStatus == CalibrationStatus.CALIBRATED }
+            assertNotNull(controller.profileFor(referenceId))
+        } finally {
+            runtime1.close()
+            controller.dispatch(TraceIntent.ExitStage)
+        }
+
+        // 三点保存之后用户在 W2 / HUD 调整（七个调整入口之一置进程级标记）。
+        controller.setOpacityPercent(80)
+        controller.setInk(InkColor.VERMILION)
+        assertTrue(controller.adjustmentsTouchedInSession)
+        assertEquals(0.80f, controller.value.adjustments.opacity, 1e-6f)
+        assertEquals(InkColor.VERMILION, controller.value.adjustments.ink)
+
+        // 同 controller、新 runtime（= 同进程再次进入 Stage），假源返回可恢复 quad。
+        controller.onStageOpened()
+        assertEquals(CalibrationStatus.CALIBRATING, controller.value.calibrationStatus)
+        val planes2 = FakePlaneSource(loadAllResult = listOf(quad()))
+        val head2 = FakeHeadSource()
+        val runtime2 = TraceStageRuntime(controller, clock) { planes2 to head2 }
+        runtime2.start(this)
+        try {
+            waitUntil { head2.listeners.isNotEmpty() }
+            head2.emitPose(downwardPoseAt(m2))
+            waitUntil { controller.value.calibrationStatus == CalibrationStatus.RESTORED }
+            assertEquals(0.80f, controller.value.adjustments.opacity, 1e-6f)
+            assertEquals(InkColor.VERMILION, controller.value.adjustments.ink)
+            assertTrue(runtime2.ui.value.frame != null)
+        } finally {
+            runtime2.close()
+        }
+    }
+
+    @Test
+    fun coldStartWithoutSessionAdjustmentsAppliesProfileAdjustments() = runBlocking {
+        // interaction 问题 6 冷启动分支：新 controller（未触碰任何调整入口，
+        // adjustmentsTouchedInSession=false）预置一条 72% / 朱红 profile，
+        // 进入 Stage 恢复必须套用 profile 保存值（SPEC §5.6 跨会话）。
+        val clock = FakeClock(10_000L)
+        val controller = TraceSessionController()
+        val referenceId = controller.value.currentId
+        assertNotNull(referenceId)
+        assertFalse(controller.adjustmentsTouchedInSession)
+
+        val frame = PaperFrame.fromMarks(m0, m1, m2)!!
+        val completed = CalibrationFlowState(
+            anchorId = "p1",
+            marks = listOf(m0, m1, m2),
+            step = CalibrationStep.DONE,
+            frame = frame,
+            completed = true,
+        )
+        val profileAdjustments = Adjustments(
+            opacity = AdjustmentsRules.opacityFromPercent(72),
+            ink = InkColor.VERMILION,
+        )
+        val profile = StageProfileBridge.buildProfile(
+            referenceId = referenceId,
+            flow = completed,
+            basis = IDENTITY_BASIS,
+            adjustments = profileAdjustments,
+            nowMs = 10_000L,
+        )!!
+        controller.saveCalibrationProfile(profile)
+        controller.onStageOpened()
+
+        val planes = FakePlaneSource(loadAllResult = listOf(quad()))
+        val head = FakeHeadSource()
+        val runtime = TraceStageRuntime(controller, clock) { planes to head }
+        runtime.start(this)
+        try {
+            waitUntil { head.listeners.isNotEmpty() }
+            head.emitPose(downwardPoseAt(m2))
+            waitUntil { controller.value.calibrationStatus == CalibrationStatus.RESTORED }
+            assertEquals(
+                AdjustmentsRules.opacityFromPercent(72),
+                controller.value.adjustments.opacity,
+                1e-6f,
+            )
+            assertEquals(InkColor.VERMILION, controller.value.adjustments.ink)
+        } finally {
+            runtime.close()
+        }
+    }
+
+    @Test
+    fun manualMarkWhileRestoreWaitingGivesUpAutoRestore() = runBlocking {
+        // interaction 问题 7（恢复等待期取点被覆盖）：profile 锚点 p1 的表面
+        // 尚未进入房间（恢复 Pending），房间里只有另一个锚点 aim-surface 供
+        // 瞄准；此时手动取第一点必须让 runtime 放弃自动恢复，随后 p1 表面变得
+        // 可恢复也不得 RESTORED，本机已取 marks 保留。
+        val clock = FakeClock(10_000L)
+        val controller = TraceSessionController()
+        val referenceId = controller.value.currentId
+        assertNotNull(referenceId)
+
+        val frame = PaperFrame.fromMarks(m0, m1, m2)!!
+        val completed = CalibrationFlowState(
+            anchorId = "p1",
+            marks = listOf(m0, m1, m2),
+            step = CalibrationStep.DONE,
+            frame = frame,
+            completed = true,
+        )
+        val profile = StageProfileBridge.buildProfile(
+            referenceId = referenceId,
+            flow = completed,
+            basis = IDENTITY_BASIS,
+            adjustments = Adjustments(),
+            nowMs = 10_000L,
+        )!!
+        controller.saveCalibrationProfile(profile)
+        controller.onStageOpened()
+
+        // 瞄准表面是另一个锚点（同形 quad，id=aim-surface），覆盖 m0 射线落点；
+        // profile 的 p1 表面缺失 → tryRestoreProfile 裁决 Pending。
+        val planes = FakePlaneSource(loadAllResult = listOf(quad("aim-surface")))
+        val head = FakeHeadSource()
+        val runtime = TraceStageRuntime(controller, clock) { planes to head }
+        runtime.start(this)
+        try {
+            waitUntil { planes.subscriptions.isNotEmpty() && head.listeners.isNotEmpty() }
+            head.emitPose(downwardPoseAt(m0))
+            waitUntil { approx(runtime.ui.value.aim?.point, m0) }
+            waitUntil { runtime.ui.value.profileRestoring }
+
+            // 恢复等待期手动取第一点：markCorner 先把恢复阶段置 GAVE_UP，
+            // 取点被机器接受并推进到 AIM_TR。
+            runtime.markCorner(clock.nowMillis())
+            assertEquals(CalibrationStep.AIM_TR, controller.value.calibrationStep)
+            assertEquals(1, runtime.ui.value.markCount)
+            assertFalse(runtime.ui.value.profileRestoring)
+
+            // 随后 p1 表面进入房间、桥已可恢复：阶段已是 GAVE_UP，不得 RESTORED，
+            // 本机 flow 的 1 个 marks 不被 profile 三点整体替换。
+            planes.emit(StagePlaneUpdate(StagePlaneEvent.UPDATED, "p1", quad()))
+            delay(300L)
+            assertEquals(CalibrationStatus.CALIBRATING, controller.value.calibrationStatus)
+            assertEquals(CalibrationStep.AIM_TR, controller.value.calibrationStep)
+            assertEquals(1, runtime.ui.value.markCount)
+            assertTrue(runtime.ui.value.frame == null)
+        } finally {
+            runtime.close()
+        }
+    }
+
+    @Test
+    fun rejectedMarkFeedbackWindowLastsThreeAndHalfSeconds() = runBlocking {
+        // interaction 问题 8（拒绝文案 1.8 s 过短）：STAGE_FEEDBACK_WINDOW_MS
+        // 加长到 3.5 s。无准星命中触发 NO_SURFACE 拒绝后，越过旧 1.8 s 窗口
+        // 反馈必须仍在；约 3.5 s 时 runtime 兜底清除 calibFeedback。
+        val clock = FakeClock(10_000L)
+        val controller = TraceSessionController()
+        controller.onStageOpened()
+        val planes = FakePlaneSource(loadAllResult = emptyList())
+        val head = FakeHeadSource()
+        val runtime = TraceStageRuntime(controller, clock) { planes to head }
+        runtime.start(this)
+        try {
+            waitUntil { planes.subscriptions.isNotEmpty() && head.listeners.isNotEmpty() }
+
+            runtime.markCorner(clock.nowMillis())
+            assertEquals(CalibrationError.NO_SURFACE, controller.value.calibFeedback)
+
+            // 已过旧窗 1.8 s（留调度余量到 2.1 s）：新窗 3.5 s 内反馈不清除。
+            delay(2_100L)
+            assertEquals(CalibrationError.NO_SURFACE, controller.value.calibFeedback)
+
+            // 3.5 s 兜底清除（从拒绝时刻起，本等待从 2.1 s 处开始，余量 2.6 s）。
+            waitUntil(timeoutMs = 2_600L) { controller.value.calibFeedback == null }
         } finally {
             runtime.close()
         }

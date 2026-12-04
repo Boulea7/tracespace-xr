@@ -26,7 +26,7 @@
 2. 构造 `core.MarkInput(point=Vec3(...), anchorId, observedPoseAtMs=..., nowMs=clock.nowMillis(), hasSurfaceHit=...)`，调 `machine.mark(calibState, input)` 得新状态。
 3. 机器结果翻译成 Controller 意图（Controller 仍是唯一状态入口，UI 不持有标定状态）：
    - `step` 推进 → `controller.dispatch(TraceIntent.CalibrationStepAdvanced(next.step))`（现有意图当前无生产者，本接线补上）；
-   - `lastError != null`（单次取点被拒、marks 保留）→ 新增 `TraceIntent.CalibrationFeedback(val error: CalibrationError?)` 与 `TraceSessionState.calibFeedback` 字段；reducer 只写反馈、不改 step；runtime 按 B 的 1.8 s 反馈窗延迟派发 null 清除；文案复用 `TraceCopy` 已有的 `CalibrationError.key` 全键（`TraceCopyCompletenessTest` 已锁齐全）；
+   - `lastError != null`（单次取点被拒、marks 保留）→ 新增 `TraceIntent.CalibrationFeedback(val error: CalibrationError?)` 与 `TraceSessionState.calibFeedback` 字段；reducer 只写反馈、不改 step；runtime 按 `STAGE_FEEDBACK_WINDOW_MS` 延迟派发 null 清除（上游 B 冻结值 1.8 s；glass 评审 interaction #8 起本产品窗口加长到 3.5 s 以容纳 20–30 字补救句，推进 / 成功 / 失效即时清反馈）；文案复用 `TraceCopy` 已有的 `CalibrationError.key` 全键（`TraceCopyCompletenessTest` 已锁齐全）；
    - `completed && frame != null` → 先构造并保存 `CalibrationProfile`（§4），再 `dispatch(TraceIntent.CalibrationSucceeded)`；触发已有 `SpatialHapticFeedback` / `SpatialAudioCuePlayer` 成功反馈（受设置开关控制，try/catch 静默）；
    - 中途平面失效（tracker 的 REMOVED / 移动 / 覆盖事件）→ `machine.invalidateMidCalibration(reason)` 并调 Controller 现有 `reportCalibrationInvalid(reason)`（`TraceSessionController.kt` 约 306 行「下一阶段接线」注释处即此调用点）；已完成 frame 时同样派发 `CalibrationInvalid`，Scene 观察 `overlayStatusAllowsRender=false` 立即 `paper.enabled=false`。
 4. 头姿中断宽限（SPEC §5.6，相对 B 的有意增强补丁）：frame 已存在且头姿不新鲜 → 派发 `CalibrationRecovering`（frame 与实体保留、准星隐藏）；恢复 → `CalibrationRecovered`；连续超过 `CalibrationConstants.RECOVERY_GRACE_MS`（10 s）→ `CalibrationInvalid(POSE_LOST)`。计时经 `core.Clock` 注入，可 JVM 测。

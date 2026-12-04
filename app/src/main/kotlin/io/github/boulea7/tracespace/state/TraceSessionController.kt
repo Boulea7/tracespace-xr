@@ -271,22 +271,52 @@ class TraceSessionController {
     // 调整参数（W2 与未来 Stage HUD 同源；锁定守卫在 reducer）
     // ------------------------------------------------------------------
 
-    fun setOpacityPercent(percent: Int) =
+    /**
+     * 进程级标记：本次进程内用户是否手动改过任一调整参数（不透明度 / 大小 /
+     * 旋转 / 墨色 / 增强开关 / 强度）。普通字段，**不入 StateFlow / JSON**：
+     * Stage 跨进入恢复 profile 时，冷启动新实例（false）套用 profile 保存的
+     * adjustments（SPEC §5.6 跨会话）；同进程内 W2 / HUD 调过滑块后退出再进
+     * Stage（true），[io.github.boulea7.tracespace.spatial.stage.TraceStageRuntime]
+     * 派发 `CalibrationRestored(null)` 保留用户最新调整，不被 profile 回退
+     * （interaction 问题 6）。[setLocked] / [setVisible] 不属于调整变更，不置位。
+     */
+    var adjustmentsTouchedInSession: Boolean = false
+        private set
+
+    fun setOpacityPercent(percent: Int) {
+        adjustmentsTouchedInSession = true
         dispatch(TraceIntent.SetOpacityPercent(percent))
+    }
 
-    fun setScale(scale: Float) = dispatch(TraceIntent.SetScale(scale))
+    fun setScale(scale: Float) {
+        adjustmentsTouchedInSession = true
+        dispatch(TraceIntent.SetScale(scale))
+    }
 
-    fun setRotationDeg(degrees: Int) = dispatch(TraceIntent.SetRotationDeg(degrees))
+    fun setRotationDeg(degrees: Int) {
+        adjustmentsTouchedInSession = true
+        dispatch(TraceIntent.SetRotationDeg(degrees))
+    }
 
-    fun rotateBy(deltaDegrees: Int) = dispatch(TraceIntent.RotateBy(deltaDegrees))
+    fun rotateBy(deltaDegrees: Int) {
+        adjustmentsTouchedInSession = true
+        dispatch(TraceIntent.RotateBy(deltaDegrees))
+    }
 
-    fun setInk(ink: InkColor) = dispatch(TraceIntent.SetInk(ink))
+    fun setInk(ink: InkColor) {
+        adjustmentsTouchedInSession = true
+        dispatch(TraceIntent.SetInk(ink))
+    }
 
-    fun setLineArtEnabled(enabled: Boolean) =
+    fun setLineArtEnabled(enabled: Boolean) {
+        adjustmentsTouchedInSession = true
         dispatch(TraceIntent.SetLineArtEnabled(enabled))
+    }
 
-    fun setLineArtStrength(strength: Int) =
+    fun setLineArtStrength(strength: Int) {
+        adjustmentsTouchedInSession = true
         dispatch(TraceIntent.SetLineArtStrength(strength))
+    }
 
     fun setLocked(locked: Boolean) = dispatch(TraceIntent.SetLocked(locked))
 
@@ -382,8 +412,9 @@ class TraceSessionController {
         dispatch(TraceIntent.CalibrationInvalid(reason))
 
     /**
-     * Stage runtime 上报单次取点被拒的短时反馈（1.8 s 窗）；[error] 为 null
-     * 表示反馈窗结束 / 新一次成功推进，HUD 回到步骤引导句。
+     * Stage runtime 上报单次取点被拒的短时反馈（3.5 s 窗，见
+     * [io.github.boulea7.tracespace.spatial.stage.STAGE_FEEDBACK_WINDOW_MS]）；
+     * [error] 为 null 表示反馈窗结束 / 新一次成功推进，HUD 回到步骤引导句。
      */
     fun reportCalibrationFeedback(error: CalibrationError?) =
         dispatch(TraceIntent.CalibrationFeedback(error))

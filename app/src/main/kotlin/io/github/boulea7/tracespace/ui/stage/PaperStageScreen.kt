@@ -228,6 +228,7 @@ fun PaperStageContent(controller: TraceSessionController) {
                         phase = ui.phase,
                         terminalError = ui.terminalError,
                         sceneFailed = ui.sceneFailed,
+                        profileRestoring = ui.profileRestoring,
                     ),
                     onToggleCountdown = {
                         feedback.commit()
@@ -256,6 +257,8 @@ internal data class StageHudState(
     val phase: StageTrackingPhase = StageTrackingPhase.TRACKING,
     val terminalError: StageError? = null,
     val sceneFailed: Boolean = false,
+    /** 启动 profile 自动恢复等待中（runtime 快照透传）；默认 false 保证既有夹具不变。 */
+    val profileRestoring: Boolean = false,
 )
 
 /**
@@ -348,10 +351,12 @@ internal fun StageCalibrationContent(
         CalibrationStatus.NO_REFERENCE -> TraceTone.SECONDARY
     }
 
-    // 状态句优先级：单次取点拒绝反馈（1.8 s 窗）> 场景失败 > 跟踪终态 >
-    // 倒计时读数 > 平面 / 头姿启动阶段提示 > 标定步骤引导句。全部走 TraceCopy。
+    // 状态句优先级：profile 恢复等待句 > 单次取点拒绝反馈（3.5 s 窗）>
+    // 场景失败 > 跟踪终态 > 倒计时读数 > 平面 / 头姿启动阶段提示 > 标定步骤
+    // 引导句。全部走 TraceCopy。
     val feedbackError = state.calibFeedback
     val statusText = when {
+        hud.profileRestoring -> copy.stageRestoringProfile
         feedbackError != null -> copy.status(feedbackError.key)
         hud.sceneFailed -> copy.stageSceneFailed
         hud.terminalError != null -> when (hud.terminalError) {
@@ -368,6 +373,7 @@ internal fun StageCalibrationContent(
         else -> copy.status(state.statusKey, state.statusArg)
     }
     val statusColor = when {
+        hud.profileRestoring -> TraceTokens.TextMuted
         feedbackError != null ||
             state.calibrationStatus == CalibrationStatus.INVALID ||
             hud.terminalError != null ||
@@ -496,6 +502,9 @@ internal fun StageCalibrationContent(
                         tone = TraceTone.PRIMARY,
                         leadingIcon = TraceIcons.FrameCorners,
                         contentDescription = countdownToggleDesc,
+                        // 恢复等待期禁用屏幕取点入口；键盘 Space 仍经
+                        // runtime.markCorner 的 GAVE_UP 路径放行（问题 7）。
+                        enabled = !hud.profileRestoring,
                         modifier = Modifier.weight(1f).height(TraceTokens.ButtonMinHeight),
                     )
                     TraceButton(
@@ -504,6 +513,7 @@ internal fun StageCalibrationContent(
                         tone = TraceTone.FROST,
                         leadingIcon = TraceIcons.FrameCorners,
                         contentDescription = copy.stageMarkNow,
+                        enabled = !hud.profileRestoring,
                         modifier = Modifier.weight(1f).height(TraceTokens.ButtonMinHeight),
                     )
                 }

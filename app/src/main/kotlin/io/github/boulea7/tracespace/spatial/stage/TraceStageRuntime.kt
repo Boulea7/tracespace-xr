@@ -56,6 +56,12 @@ data class StageRuntimeUi(
     val countdownRunning: Boolean = false,
     /** StageScene ECS update 失败（对齐上游 failed → 关 Stage）。 */
     val sceneFailed: Boolean = false,
+    /**
+     * 启动 profile 自动恢复仍在等待房间表面（WAITING 且当前参考有未失效
+     * profile）。HUD 据此显示「正在恢复上次标定…」并临时禁用倒计时 / 立即
+     * 取点按钮；用户一旦手动取点，runtime 立即放弃自动恢复（问题 7）。
+     */
+    val profileRestoring: Boolean = false,
     /** 跟踪会话终态分类（权限 / 不支持 / 不可用）；null 为正常运行。 */
     val terminalError: StageError? = null,
 )
@@ -190,6 +196,14 @@ class TraceStageRuntime(
         // 到点或队列中的按键 / 按钮取点必须全部短路，否则三点完成会落盘
         // 新 profile 并把状态从 NO_REFERENCE 抬回 CALIBRATED。
         if (!controller.value.stageOpen) return
+        // 恢复等待期内用户 / 倒计时取点优先：立即放弃自动恢复。否则随后
+        // publishSnapshot → tryRestoreProfile 可能用 profile 的三点整体替换
+        // 本机 flow，把用户刚取的点覆盖（interaction 问题 7）。置 GAVE_UP 后
+        // tryRestoreProfile 早退，已取 marks 保留；键盘 Space 经同一 markCorner
+        // 路径放行，HUD 按钮的 enabled 仅控制屏幕点击。
+        if (profileRestorePhase == ProfileRestorePhase.WAITING) {
+            profileRestorePhase = ProfileRestorePhase.GAVE_UP
+        }
         val snapshot = currentRunner.snapshot
         val aim = snapshot.aim
         val input = MarkInput(
@@ -536,7 +550,13 @@ class TraceStageRuntime(
         // 恢复可能在倒计时运行期间完成（轮询裁决与倒计时并发）：取消倒计时，
         // 避免 HUD 优先级句继续显示「N 秒后取点」并在到点时对已完成 flow 取点。
         cancelCountdown()
-        controller.dispatch(TraceIntent.CalibrationRestored(profile.adjustments))
+        // 同进程内用户已手动调过调整（W2 / HUD 滑块 / 颜色 / 增强）时，载荷
+        // 传 null：reducer 保留 state.adjustments，不被 profile 保存值回退
+        // （interaction 问题 6）；冷启动未触碰则套用 profile.adjustments
+        // （SPEC §5.6 跨会话）。
+        val restoredAdjustments =
+            if (controller.adjustmentsTouchedInSession) null else profile.adjustments
+        controller.dispatch(TraceIntent.CalibrationRestored(restoredAdjustments))
         publishSnapshot()
     }
 
@@ -544,10 +564,18 @@ class TraceStageRuntime(
      * 观察 Controller：W2 控制台或键盘 R 经 `RecalibrateConfirmed` 把状态
      * 带回 CALIBRATING/AIM_TL 时，同步重置 runtime 本机 machine flow 与
      * 倒计时 / 准星纸面（Stage 启动时 flow 本就为空，不会误重置）。
+     *
+     * 必须同时要求 `calibFeedback == null`：第一角（AIM_TL）取点被拒时，
+     * `CalibrationFeedback(error)` 只写反馈、不改步骤，控制器状态同样是
+     * CALIBRATING/AIM_TL，而本机被拒 flow 带有 `lastError`——若只看状态 /
+     * flow 会把这次拒绝误判为重标，进而 [resetCalibrationFlow] 取消 3.5 s
+     * 反馈清除定时器，导致拒绝文案永驻（interaction #8 回归测试锁定）。
+     * 重标 / 启动意图的 reducer 都即时清空 calibFeedback，故该守卫不影响真重标。
      */
     private fun onControllerStateChanged(state: TraceSessionState) {
         val recalibrated = state.calibrationStatus == io.github.boulea7.tracespace.core.CalibrationStatus.CALIBRATING &&
             state.calibrationStep == CalibrationStep.AIM_TL &&
+            state.calibFeedback == null &&
             (flow.marks.isNotEmpty() || flow.completed || flow.lastError != null)
         if (recalibrated) {
             resetCalibrationFlow()
@@ -596,6 +624,8 @@ class TraceStageRuntime(
             countdownSeconds = countdownSeconds,
             countdownRunning = countdown.isRunning,
             sceneFailed = _ui.value.sceneFailed,
+            profileRestoring = profileRestorePhase == ProfileRestorePhase.WAITING &&
+                controller.profileFor(controller.value.currentId)?.takeIf { !it.isInvalidated } != null,
             terminalError = terminal,
         )
     }

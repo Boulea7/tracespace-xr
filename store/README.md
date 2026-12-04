@@ -348,7 +348,7 @@ The project keeps **two distinct marks** and must not merge them:
 4. Rebuild the APK (`./gradlew --offline :app:recordStoreScreens assembleRelease`
    also refreshes the frames and the unsigned release APK at
    `app/build/outputs/apk/release/app-release-unsigned.apk`) and run the official
-   checker `python3 -I /Users/ln/Developer/Personal/vibelab-starter/tools/vibelab_check.py /Users/ln/Developer/Personal/tracespace-xr`
+   checker `python3 -I ~/Developer/Personal/vibelab-starter/tools/vibelab_check.py ~/Developer/Personal/tracespace-xr`
    from any cwd (or `python3 -I tools/vibelab_check.py` from the repo root; it
    auto-detects the APK and runs the `zipalign -P 16` / ELF 16 KB checks); the
    acceptance line is **FAIL 0**.

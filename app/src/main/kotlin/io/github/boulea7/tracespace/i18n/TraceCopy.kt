@@ -116,6 +116,7 @@ class TraceCopy internal constructor(
     val sheetRenderFailed: String get() = this[TraceCopyKeys.SHEET_RENDER_FAILED]
     val sheetPreviewDesc: String get() = this[TraceCopyKeys.SHEET_PREVIEW_DESC]
     val sheetPrintNote: String get() = this[TraceCopyKeys.SHEET_PRINT_NOTE]
+    val sheetCheckLabel: String get() = this[TraceCopyKeys.SHEET_CHECK_LABEL]
 
     // ---- S6 设置 ----
     val settingsTitle: String get() = this[TraceCopyKeys.SETTINGS_TITLE]
@@ -464,6 +465,7 @@ object TraceCopyKeys {
     const val SHEET_RENDER_FAILED = "sheet_render_failed"
     const val SHEET_PREVIEW_DESC = "sheet_preview_desc"
     const val SHEET_PRINT_NOTE = "sheet_print_note"
+    const val SHEET_CHECK_LABEL = "sheet_check_label"
     const val SETTINGS_TITLE = "settings_title"
     const val SECTION_LANGUAGE = "section_language"
     const val LANGUAGE_ZH = "language_zh"
@@ -587,7 +589,7 @@ object TraceCopyKeys {
         CAL_STEP2_TITLE, CAL_STEP2_CARD_TITLE, CAL_STEP2_BODY,
         CAL_STEP3_TITLE, CAL_STEP3_CARD_TITLE, CAL_STEP3_BODY,
         SHARE_SHEET, SHARE_SHEET_DESC, RENDERING_SHEET, SHEET_SHARE_CHOOSER_TITLE,
-        SHEET_RENDER_FAILED, SHEET_PREVIEW_DESC, SHEET_PRINT_NOTE,
+        SHEET_RENDER_FAILED, SHEET_PREVIEW_DESC, SHEET_PRINT_NOTE, SHEET_CHECK_LABEL,
         SETTINGS_TITLE, SECTION_LANGUAGE, LANGUAGE_ZH, LANGUAGE_EN,
         SECTION_ACCESSIBILITY, REDUCE_TRANSPARENCY, REDUCE_TRANSPARENCY_DESC,
         LARGE_FONT, LARGE_FONT_DESC, REDUCE_MOTION, REDUCE_MOTION_DESC,
@@ -709,6 +711,7 @@ object TraceI18n {
         TraceCopyKeys.SHEET_RENDER_FAILED to "校准页渲染失败，请重试。",
         TraceCopyKeys.SHEET_PREVIEW_DESC to "A4 校准格预览：100 mm 方框、四角 L 标记（标定取左上、右上、左下）、10 mm 网格与 0–100 mm 刻度",
         TraceCopyKeys.SHEET_PRINT_NOTE to "请用 100%（实际大小）打印在 A4 纸上",
+        TraceCopyKeys.SHEET_CHECK_LABEL to "核对",
         TraceCopyKeys.SETTINGS_TITLE to "设置",
         TraceCopyKeys.SECTION_LANGUAGE to "语言",
         TraceCopyKeys.LANGUAGE_ZH to "简体中文",
@@ -896,6 +899,7 @@ object TraceI18n {
         TraceCopyKeys.SHEET_RENDER_FAILED to "Failed to render the calibration sheet; please retry.",
         TraceCopyKeys.SHEET_PREVIEW_DESC to "A4 sheet preview: 100 mm box, four L marks (calibration uses top-left, top-right, bottom-left), 10 mm grid and 0–100 mm ruler",
         TraceCopyKeys.SHEET_PRINT_NOTE to "Print on A4 at 100% (actual size)",
+        TraceCopyKeys.SHEET_CHECK_LABEL to "Check",
         TraceCopyKeys.SETTINGS_TITLE to "Settings",
         TraceCopyKeys.SECTION_LANGUAGE to "Language",
         TraceCopyKeys.LANGUAGE_ZH to "简体中文",

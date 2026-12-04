@@ -202,12 +202,12 @@ object CalibrationSheetRenderer {
                 // 56 px Bold 数字按基线视觉居中（baseline ≈ center + size*0.35）。
                 canvas.drawText(number, cx, cy + 19f, badgeNumberPaint)
             }
-            // BR 核对徽标：小灰圆 + 白 ✓，下方 36 px 灰色「核对」。
+            // BR 核对徽标：小灰圆 + 白 ✓，下方 36 px 灰色双语「核对 · Check」（文案取自双语表）。
             val checkRadius = 40f
             canvas.drawCircle(brCx, brCy, checkRadius, badgeMutedPaint)
             canvas.drawCircle(brCx, brCy, checkRadius, badgeRingPaint)
             canvas.drawText("✓", brCx, brCy + 15f, badgeCheckPaint)
-            canvas.drawText("核对", brCx, brCy + checkRadius + 40f, checkLabelPaint)
+            canvas.drawText("${zh.sheetCheckLabel} · ${en.sheetCheckLabel}", brCx, brCy + checkRadius + 40f, checkLabelPaint)
 
             // ---- 顶部 0–100 mm 刻度 ----
             val rulerY = top - CalibrationSheetSpec.RULER_GAP_PX

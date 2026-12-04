@@ -173,7 +173,21 @@ both the JVM frames and the headset UI.)
 
 Real frames fed to `make_poster.py --screenshot` are **contain-fitted** into
 the glass frame (the whole UI stays visible; a warm glass backing fills the
-margins). The exact wide-poster regeneration used for this review round:
+margins). Since the glass 升级点 2 round the wide poster is the **W1 library +
+W2 console dual-window hero**: `make_wide_poster(..., console_screenshot=...)`
+calls `compose_dual_windows`, which pastes W1
+(`screens/real-library-zh.png`, box `(1150,330,2150,1062)`, radius 44) first
+and W2 (`screens/real-console-ink-zh.png`, box `(1930,290,2536,1010)`,
+radius 36) afterwards via `paste_glass_window` — the same warm-ink blurred
+shadow / rounded mask / 5 px white + 2 px Jade-64 rim recipe as
+`make_detail_series.frame_screenshot`; W2 overlaps W1's right edge by ~220 px
+as the right-front floating window, both stay inside 2560×1440 and left of
+x=1150 so the left copy column is untouched. The W1 frame passes through
+`soften_library_grid_peek` first (same band fade as detail-2/3). The exact
+wide-poster regeneration used for this round (the console frame is loaded
+automatically from `store/screens/real-console-ink-zh.png`; pass
+`--console-screenshot` to override or `--no-dual-window` for the old
+single-frame path):
 
 ```sh
 PY=~/Developer/Personal/vibelab-starter/.venv/bin/python  # Pillow 13
@@ -183,9 +197,12 @@ $PY tools/make_poster.py \
   --subtitle "离线 MR 空间临摹 / 墙绘起型投影台：选图、三点标定，把线稿按真实尺寸对齐到纸面或墙面，照着描。" \
   --caption "选图 → 校准格 → 三点标定 → 描图" \
   --caption-en "Pick · Calibrate · Trace in MR"
-# rewrites store/poster-2560x1440.jpg, store/detail-1.jpg (poster-style; the
-# detail series below overwrites detail-1 with the MR composite) and
+# rewrites store/poster-2560x1440.jpg (dual-window hero + unified 临摹台
+# footer in INK_SECONDARY), store/detail-1.jpg (poster-style; the detail
+# series below overwrites detail-1 with the MR composite) and
 # store/square-poster-1024.jpg (uses the current store/icon-1024.jpg).
+# The dual composition is covered by tools/test_make_poster_dual.py
+# (8 PIL tests; skips when Pillow is absent).
 ```
 
 Note: invoking `PY=…/python tools/make_poster.py` as a shell prefix only sets
@@ -236,8 +253,9 @@ The library frames (`detail-2`/`detail-3`) pass through the pure-Pillow
 `soften_library_grid_peek(img)` helper in `tools/make_poster.py` before
 compositing: it fades only the band y≈0.685–0.735 (the half-visible second grid
 row) toward the window color `(244,241,232)` with a vertical sine alpha ramp
-(peak alpha 235); every pixel outside the band is copied unchanged. The helper is
-also importable for the later item-9 wide-poster dual-window W1 composition.
+(peak alpha 235); every pixel outside the band is copied unchanged. The same
+helper is applied to the W1 frame inside `compose_dual_windows` for the
+wide-poster dual-window hero.
 `tools/test_store_seam.py` (stdlib `unittest`, skips when Pillow is missing)
 asserts the outside-band pixels are byte-identical, the band center fades toward
 the window color, custom-band/RGBA inputs work, and the `SERIES` detail-7

@@ -11,6 +11,10 @@ the bundled SIL-OFL Noto Sans SC font (no network, no Node):
 Pass a real headset/JVM screenshot with --screenshot (any size). Real frames
 are contain-fitted into the glass frame (full UI visible, warm glass backing
 in the margins); the built-in mock is cover-rendered at the exact frame size.
+The wide poster defaults to the W1 library + W2 console dual-window hero
+(``paste_glass_window`` / ``compose_dual_windows``) using
+``store/screens/real-console-ink-zh.png``; pass ``--no-dual-window`` for the
+single-frame path or ``--console-screenshot`` to pick another W2 frame.
 Without --screenshot the script renders a clean TraceSpace two-window UI mock
 (library grid + compact dock + adjustment console) so the committed materials
 are spec-valid and on-brand; the store detail series is produced by
@@ -97,7 +101,10 @@ GLASS = (255, 253, 248)
 
 # 海报固定品牌文案（可用 CLI 参数覆盖标题 / 副标题 / 图注）。
 BADGE_TEXT = "PICO SPACE PROGRAM · TRACESPACE"
-FOOTER_TEXT = "github.com/Boulea7/tracespace-xr  ·  离线 MR 空间描图台 · Offline MR tracing"
+# 页脚与 app 内 WORDMARK / 第 4 项品牌口径统一为「临摹台」（闭合 onboarding #8
+# 同海报中文名三套口径）；INK_SECONDARY #455E58 在暖白渐变上对比 ≥ 6:1
+# （glass P3-18），不再用 INK_MUTED #5C6B66。
+FOOTER_TEXT = "github.com/Boulea7/tracespace-xr  ·  离线 MR 临摹台 · Offline MR tracing"
 # 面向买家 / 评审的卖点 chip：不使用「60dp 热区」这类 Android 布局术语
 # （无障碍触控指标写进商店描述与 README，不进营销图）。
 FEATURE_CHIPS = ["三点标定 3-point", "16 原创线稿", "中英双语 ZH/EN", "离线可用 · 无账号"]
@@ -299,6 +306,95 @@ def rounded_frame(
 
 
 # --------------------------------------------------------------------------- #
+# Dual-window hero composition (glass 升级点 2 / P2-5)
+# --------------------------------------------------------------------------- #
+
+# 宽海报双窗主视觉的固定取景盒（2560×1440 画布）：
+# W1 图库主窗在左后（1000×732 盒，与 2240×1640 真实库帧同比例），
+# W2 调整控制台在右前（606×720 盒，1240×1440 帧 contain 后约 606×704），
+# W2 左缘 1930 与 W1 右缘 2150 重叠约 220 px，呈右前悬浮分层；
+# 两窗均不越 2560×1440，且左缘 ≥1150，不压 x<1100 的左侧文案列。
+DUAL_W1_BOX: tuple[int, int, int, int] = (1150, 330, 2150, 1062)
+DUAL_W1_RADIUS = 44
+DUAL_W2_BOX: tuple[int, int, int, int] = (1930, 290, 2536, 1010)
+DUAL_W2_RADIUS = 36
+
+
+def paste_glass_window(
+    canvas: Image.Image,
+    shot: Image.Image,
+    rect: tuple[int, int, int, int],
+    radius: int = 40,
+) -> tuple[int, int, int, int]:
+    """Contain-fit ``shot`` inside ``rect`` centered and paste it as one glass
+    window onto ``canvas``.
+
+    Recipe identical to ``make_detail_series.frame_screenshot``: warm-ink
+    shadow layer (rounded rect offset +24 y, ``(32,54,50,92)`` blurred 32 px),
+    rounded-alpha mask paste, then a 5 px white ``(255,255,255,235)`` outer
+    rim and a 2 px ``ACCENT+(64)`` inner rim. Returns the fitted rect
+    ``(fx0, fy0, fx1, fy1)`` actually occupied by the frame.
+    """
+    x0, y0, x1, y1 = rect
+    box_w, box_h = x1 - x0, y1 - y0
+    fitted, fw, fh = contain_fit(shot.convert("RGBA"), box_w, box_h)
+    fx0 = x0 + (box_w - fw) // 2
+    fy0 = y0 + (box_h - fh) // 2
+    fitted_rect = (fx0, fy0, fx0 + fw, fy0 + fh)
+    mask_radius = min(radius, fw // 2, fh // 2)
+
+    # 暖墨阴影层（与 make_detail_series.frame_screenshot:170-175 同款）。
+    shadow_layer = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
+    sd = ImageDraw.Draw(shadow_layer)
+    sd.rounded_rectangle(
+        (fx0, fy0 + 24, fx0 + fw, fy0 + fh + 24),
+        radius=radius,
+        fill=(32, 54, 50, 92),
+    )
+    shadow_layer = shadow_layer.filter(ImageFilter.GaussianBlur(32))
+    canvas.alpha_composite(shadow_layer)
+
+    mask = Image.new("L", (fw, fh), 0)
+    ImageDraw.Draw(mask).rounded_rectangle(
+        (0, 0, fw, fh), radius=mask_radius, fill=255
+    )
+    canvas.paste(fitted, (fx0, fy0), mask)
+
+    # 5 px 白色外描边 + 2 px Jade 64-alpha 内描边（:182-184 同款）。
+    d = ImageDraw.Draw(canvas)
+    d.rounded_rectangle(fitted_rect, radius=radius, outline=(255, 255, 255, 235), width=5)
+    d.rounded_rectangle(
+        (fx0 + 4, fy0 + 4, fx0 + fw - 4, fy0 + fh - 4),
+        radius=max(0, radius - 4),
+        outline=ACCENT + (64,),
+        width=2,
+    )
+    return fitted_rect
+
+
+def compose_dual_windows(
+    canvas: Image.Image,
+    w1: Image.Image,
+    w2: Image.Image,
+    w1_box: tuple[int, int, int, int] = DUAL_W1_BOX,
+    w2_box: tuple[int, int, int, int] = DUAL_W2_BOX,
+) -> tuple[tuple[int, int, int, int], tuple[int, int, int, int]]:
+    """Compose the W1 library + W2 console dual-window hero on ``canvas``.
+
+    W1 is pasted first (left/back); W2 is pasted afterwards so its shadow and
+    rim composite over W1's right edge, giving the right-front floating layer
+    with ~200 px overlap. The W1 library frame goes through
+    :func:`soften_library_grid_peek` — the same pure-Pillow band fade used by
+    detail-2/3 — so the half-visible second grid row does not read as a strip
+    of sage bricks at poster scale. Returns ``(w1_fitted_rect, w2_fitted_rect)``.
+    """
+    w1_softened = soften_library_grid_peek(w1)
+    r1 = paste_glass_window(canvas, w1_softened, w1_box, DUAL_W1_RADIUS)
+    r2 = paste_glass_window(canvas, w2, w2_box, DUAL_W2_RADIUS)
+    return r1, r2
+
+
+# --------------------------------------------------------------------------- #
 # Library grid peek softening (review P2-3)
 # --------------------------------------------------------------------------- #
 
@@ -421,7 +517,7 @@ def render_mock_screenshot(w: int, h: int, font_path: Path | None = None) -> Ima
     ginkgo((tile[0] + tile[2]) / 2, (tile[1] + tile[3]) / 2 - int(4 * s),
            int(20 * s), ACCENT, max(2, int(3 * s)))
     d.text((mx0 + int(122 * s), my0 + int(30 * s)), "TraceSpace", font=f(34, 700), fill=ACCENT)
-    d.text((mx0 + int(122 * s), my0 + int(72 * s)), "临摹台 · 空间描图台", font=f(22, 500), fill=INK_MUTED)
+    d.text((mx0 + int(122 * s), my0 + int(72 * s)), "TraceSpace 临摹台", font=f(22, 500), fill=INK_MUTED)
 
     # Import buttons (top right of W1).
     btn_font = f(22, 700)
@@ -577,7 +673,8 @@ def render_mock_screenshot(w: int, h: int, font_path: Path | None = None) -> Ima
 
 
 def make_wide_poster(screenshot: Image.Image | None, font_path: Path | None,
-                     title_zh: str, title_en: str, subtitle: str) -> Image.Image:
+                     title_zh: str, title_en: str, subtitle: str,
+                     console_screenshot: Image.Image | None = None) -> Image.Image:
     canvas = gradient_bg((W, H)).convert("RGBA")
     add_glows(canvas)
     d = ImageDraw.Draw(canvas)
@@ -619,20 +716,33 @@ def make_wide_poster(screenshot: Image.Image | None, font_path: Path | None,
         d.text((cx + 28, cy + 16), chip, font=font_chip, fill=INK)
         cx += cw + 24
 
-    d.text((left_x, 1300), FOOTER_TEXT, font=font_footer, fill=INK_MUTED)
+    d.text((left_x, 1300), FOOTER_TEXT, font=font_footer, fill=INK_SECONDARY)
 
-    # Right-side glass frame with screenshot/mock. Real frames use contain
-    # framing so the full UI (brand tile, top bar, bottom dock / status pill)
-    # is never cropped; the built-in mock is drawn at the exact frame size.
-    frame_box = (1230, 300, 2420, 1080)
+    # Right-side visual. With a real console frame the poster carries the
+    # W1 library + W2 console dual-window hero (glass 升级点 2, closes the
+    #「图库 + 调整控制台双窗」capsule without picture evidence, P2-5);
+    # otherwise the original single contain-fitted glass frame path.
     decorative_rings(canvas, (1180, 240, 2470, 1140))
-    shot = screenshot if screenshot is not None else render_mock_screenshot(
-        frame_box[2] - frame_box[0], frame_box[3] - frame_box[1], font_path
-    )
-    rounded_frame(
-        canvas, shot, frame_box, radius=44,
-        fit="contain" if screenshot is not None else "cover",
-    )
+    if console_screenshot is not None:
+        # No --screenshot in a dual run: render the built-in mock at the real
+        # W1 frame aspect so the composition stays valid (the documented
+        # regeneration always passes --screenshot real-library-zh.png).
+        w1 = screenshot if screenshot is not None else render_mock_screenshot(
+            2240, 1640, font_path
+        )
+        compose_dual_windows(canvas, w1, console_screenshot)
+    else:
+        # Real frames use contain framing so the full UI (brand tile, top bar,
+        # bottom dock / status pill) is never cropped; the built-in mock is
+        # drawn cover at the exact frame size.
+        frame_box = (1230, 300, 2420, 1080)
+        shot = screenshot if screenshot is not None else render_mock_screenshot(
+            frame_box[2] - frame_box[0], frame_box[3] - frame_box[1], font_path
+        )
+        rounded_frame(
+            canvas, shot, frame_box, radius=44,
+            fit="contain" if screenshot is not None else "cover",
+        )
 
     # Small floating caption under the frame.
     cap_font = load_font(34, 600, font_path)
@@ -709,6 +819,20 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--root", type=Path, default=default_root)
     parser.add_argument("--out-dir", type=Path, default=None, help="Output directory (default: <root>/store)")
     parser.add_argument("--screenshot", type=Path, default=None, help="Real screenshot PNG/JPG (any size)")
+    parser.add_argument(
+        "--console-screenshot",
+        type=Path,
+        default=None,
+        help=(
+            "Real W2 console PNG for the W1+W2 dual-window wide poster "
+            "(default: <root>/store/screens/real-console-ink-zh.png when it exists)"
+        ),
+    )
+    parser.add_argument(
+        "--no-dual-window",
+        action="store_true",
+        help="Disable the dual-window hero and use the single --screenshot frame path",
+    )
     parser.add_argument("--font", type=Path, default=None, help="TTF/OTF font (default: bundled Noto Sans SC)")
     parser.add_argument("--title", default="临摹台", help="Chinese title")
     parser.add_argument("--title-en", default="TraceSpace", help="English title")
@@ -737,7 +861,32 @@ def main(argv: list[str] | None = None) -> int:
     else:
         print("[..] no --screenshot given; rendering built-in TraceSpace UI mock")
 
-    poster = make_wide_poster(screenshot, font_path, args.title, args.title_en, args.subtitle)
+    # Dual-window hero: the committed real console ink frame is the default W2
+    # whenever it exists; --console-screenshot overrides it; --no-dual-window
+    # falls back to the original single-frame poster.
+    console_screenshot = None
+    if not args.no_dual_window:
+        if args.console_screenshot is not None:
+            console_path = args.console_screenshot.resolve()
+            if not console_path.exists():
+                print(f"ERROR: console screenshot not found: {console_path}", file=sys.stderr)
+                return 2
+        else:
+            console_path = root / "store" / "screens" / "real-console-ink-zh.png"
+        if console_path.exists():
+            console_screenshot = Image.open(console_path)
+            print(f"[..] using console screenshot {console_path} ({console_screenshot.size})")
+        else:
+            print(f"[..] console frame not found at {console_path}; using single-frame poster")
+
+    poster = make_wide_poster(
+        screenshot,
+        font_path,
+        args.title,
+        args.title_en,
+        args.subtitle,
+        console_screenshot=console_screenshot,
+    )
     detail = make_detail(screenshot, font_path, args.caption, args.caption_en)
 
     icon = None

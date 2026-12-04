@@ -152,6 +152,20 @@ class TraceCopy internal constructor(
     val privacyTitle: String get() = this[TraceCopyKeys.PRIVACY_TITLE]
     val privacyBody: String get() = this[TraceCopyKeys.PRIVACY_BODY]
 
+    // ---- 首启三步引导卡（onboarding 评审 §4.1 定稿；设置页可重看）----
+    val onboardingTitle: String get() = this[TraceCopyKeys.ONBOARDING_TITLE]
+    val onboardingSubtitle: String get() = this[TraceCopyKeys.ONBOARDING_SUBTITLE]
+    val onboardingStep1Title: String get() = this[TraceCopyKeys.ONBOARDING_STEP1_TITLE]
+    val onboardingStep1Body: String get() = this[TraceCopyKeys.ONBOARDING_STEP1_BODY]
+    val onboardingStep2Title: String get() = this[TraceCopyKeys.ONBOARDING_STEP2_TITLE]
+    val onboardingStep2Body: String get() = this[TraceCopyKeys.ONBOARDING_STEP2_BODY]
+    val onboardingStep3Title: String get() = this[TraceCopyKeys.ONBOARDING_STEP3_TITLE]
+    val onboardingStep3Body: String get() = this[TraceCopyKeys.ONBOARDING_STEP3_BODY]
+    val onboardingPrimary: String get() = this[TraceCopyKeys.ONBOARDING_PRIMARY]
+    val onboardingSecondary: String get() = this[TraceCopyKeys.ONBOARDING_SECONDARY]
+    val onboardingFooter: String get() = this[TraceCopyKeys.ONBOARDING_FOOTER]
+    val onboardingReplay: String get() = this[TraceCopyKeys.ONBOARDING_REPLAY]
+
     // ---- Stage HUD（S1 MR 舞台外壳；跟踪运行时接入后复用同一文案）----
     val stageHudTitle: String get() = this[TraceCopyKeys.STAGE_HUD_TITLE]
     val stageHudSubtitle: String get() = this[TraceCopyKeys.STAGE_HUD_SUBTITLE]
@@ -479,6 +493,20 @@ object TraceCopyKeys {
     const val PRIVACY_ENTRY = "privacy_entry"
     const val PRIVACY_TITLE = "privacy_title"
     const val PRIVACY_BODY = "privacy_body"
+
+    // ---- 首启三步引导（onboarding §4.1；12 键）----
+    const val ONBOARDING_TITLE = "onboarding_title"
+    const val ONBOARDING_SUBTITLE = "onboarding_subtitle"
+    const val ONBOARDING_STEP1_TITLE = "onboarding_step1_title"
+    const val ONBOARDING_STEP1_BODY = "onboarding_step1_body"
+    const val ONBOARDING_STEP2_TITLE = "onboarding_step2_title"
+    const val ONBOARDING_STEP2_BODY = "onboarding_step2_body"
+    const val ONBOARDING_STEP3_TITLE = "onboarding_step3_title"
+    const val ONBOARDING_STEP3_BODY = "onboarding_step3_body"
+    const val ONBOARDING_PRIMARY = "onboarding_primary"
+    const val ONBOARDING_SECONDARY = "onboarding_secondary"
+    const val ONBOARDING_FOOTER = "onboarding_footer"
+    const val ONBOARDING_REPLAY = "onboarding_replay"
     const val STAGE_HUD_TITLE = "stage_hud_title"
     const val STAGE_HUD_SUBTITLE = "stage_hud_subtitle"
     const val STAGE_EXIT = "stage_exit"
@@ -560,6 +588,11 @@ object TraceCopyKeys {
         SECTION_ABOUT, ABOUT_VERSION, ABOUT_LICENSE, ABOUT_LICENSE_BODY, ABOUT_ART,
         ABOUT_ART_BODY, ABOUT_OFFLINE, ABOUT_OFFLINE_BODY, VERSION_NAME,
         PRIVACY_ENTRY, PRIVACY_TITLE, PRIVACY_BODY,
+        ONBOARDING_TITLE, ONBOARDING_SUBTITLE,
+        ONBOARDING_STEP1_TITLE, ONBOARDING_STEP1_BODY,
+        ONBOARDING_STEP2_TITLE, ONBOARDING_STEP2_BODY,
+        ONBOARDING_STEP3_TITLE, ONBOARDING_STEP3_BODY,
+        ONBOARDING_PRIMARY, ONBOARDING_SECONDARY, ONBOARDING_FOOTER, ONBOARDING_REPLAY,
         STAGE_HUD_TITLE, STAGE_HUD_SUBTITLE, STAGE_EXIT, STAGE_OPEN_CONSOLE,
         STAGE_MARK_COUNTDOWN, STAGE_MARK_NOW, STAGE_RETAKE_CORNERS,
         STAGE_WAIT_PLANES, STAGE_WAIT_HEAD, STAGE_SCENE_FAILED, STAGE_MARK_HINT,
@@ -704,6 +737,18 @@ object TraceI18n {
             "3. 空间数据权限：com.picovr.permission.SPATIAL_DATA 仅用于在本机识别纸面 / 墙面平面与头部姿态，以完成三点标定和锚点恢复；应用不读取相机帧，彩色透视由 PICO 系统合成。空间数据只在设备本地处理，不离开头显。\n" +
             "4. 第三方：PICO Spatial SDK 是运行时平台能力，适用 PICO 许可协议；应用不向任何第三方共享你的图片或空间数据。\n" +
             "5. 你的权利与反馈：如需查询、更正或删除数据，或提出隐私投诉，可在公开仓库提交 Issue：https://github.com/Boulea7/tracespace-xr/issues 。",
+        TraceCopyKeys.ONBOARDING_TITLE to "三步，把线稿描到真实纸上",
+        TraceCopyKeys.ONBOARDING_SUBTITLE to "TraceSpace 临摹台 · 全程离线，图片只保存在这台头显里",
+        TraceCopyKeys.ONBOARDING_STEP1_TITLE to "① 选一张线稿",
+        TraceCopyKeys.ONBOARDING_STEP1_BODY to "内置 16 张原创线稿，点卡片选中即可；也可以用「选择图片」导入相册或 U 盘里的图。GazeDrop 收件箱是本机文件投递目录，不用也没关系。",
+        TraceCopyKeys.ONBOARDING_STEP2_TITLE to "② 准备纸面",
+        TraceCopyKeys.ONBOARDING_STEP2_BODY to "最准的做法是到「校准页」打印 A4 校准格，打印时选「实际大小 100%」。没有打印机也可以：一张 A4 纸、笔记本，或墙面上矩形区域的三个角都能标定。",
+        TraceCopyKeys.ONBOARDING_STEP3_TITLE to "③ 三点标定，开始描",
+        TraceCopyKeys.ONBOARDING_STEP3_BODY to "点「开始标定」进入 MR 舞台，缓慢环顾让头显识别平面；按提示把准星依次对准左上、右上、左下三个角并取点。完成后调透明度、大小和颜色，照着投影描红。",
+        TraceCopyKeys.ONBOARDING_PRIMARY to "开始选图",
+        TraceCopyKeys.ONBOARDING_SECONDARY to "先看校准页",
+        TraceCopyKeys.ONBOARDING_FOOTER to "无账号 · 不联网 · 不收集数据　隐私与反馈见「设置 → 隐私政策」",
+        TraceCopyKeys.ONBOARDING_REPLAY to "重新查看使用引导",
         TraceCopyKeys.STAGE_HUD_TITLE to "MR 标定舞台",
         TraceCopyKeys.STAGE_HUD_SUBTITLE to "缓慢环顾，让头显识别纸面或墙面；然后按提示把准星依次对准矩形的三个角——打印页上的 L 角，或纸张 / 墙面的物理角。",
         TraceCopyKeys.STAGE_EXIT to "退出舞台",
@@ -877,6 +922,18 @@ object TraceI18n {
             "3. Spatial Data permission: com.picovr.permission.SPATIAL_DATA is used only on-device to detect paper/wall planes and head pose for the 3-point calibration and anchor restore. The app never reads camera frames; color passthrough is composited by the PICO system. This data is processed locally and never leaves the headset.\n" +
             "4. Third parties: the PICO Spatial SDK is a runtime platform capability under the PICO license; the app does not share your images or spatial data with any third party.\n" +
             "5. Your rights and feedback: to access, correct or delete your data, or to file a privacy complaint, open an issue at https://github.com/Boulea7/tracespace-xr/issues.",
+        TraceCopyKeys.ONBOARDING_TITLE to "Trace your line art onto real paper in 3 steps",
+        TraceCopyKeys.ONBOARDING_SUBTITLE to "TraceSpace Tracing Desk · fully offline; your images stay on this headset",
+        TraceCopyKeys.ONBOARDING_STEP1_TITLE to "1. Pick a reference",
+        TraceCopyKeys.ONBOARDING_STEP1_BODY to "Choose from 16 built-in original line arts by tapping a card, or import your own image from Photos or a USB drive with Choose image. GazeDrop inbox is just a local file-drop folder — you can ignore it.",
+        TraceCopyKeys.ONBOARDING_STEP2_TITLE to "2. Prepare a surface",
+        TraceCopyKeys.ONBOARDING_STEP2_BODY to "For best accuracy, open the Calibration tab and print the A4 calibration sheet at Actual size / 100%. No printer? Any A4 sheet, notebook, or three corners of a rectangular area on a wall works.",
+        TraceCopyKeys.ONBOARDING_STEP3_TITLE to "3. Calibrate and trace",
+        TraceCopyKeys.ONBOARDING_STEP3_BODY to "Tap Start calibration to enter the MR stage and look around slowly so the headset finds the plane. Aim the reticle at the top-left, top-right and bottom-left corners in turn and mark each. Then adjust opacity, size and color and trace over the projection.",
+        TraceCopyKeys.ONBOARDING_PRIMARY to "Start picking",
+        TraceCopyKeys.ONBOARDING_SECONDARY to "View calibration sheet",
+        TraceCopyKeys.ONBOARDING_FOOTER to "No account · no network · no data collection　Privacy & feedback in Settings → Privacy policy",
+        TraceCopyKeys.ONBOARDING_REPLAY to "Replay the quick guide",
         TraceCopyKeys.STAGE_HUD_TITLE to "MR calibration stage",
         TraceCopyKeys.STAGE_HUD_SUBTITLE to "Look around slowly so the headset recognizes the paper or wall. Then follow the prompts and aim the reticle at three corners of the rectangle — the L marks on the printed sheet or the physical corners of paper or wall.",
         TraceCopyKeys.STAGE_EXIT to "Exit stage",

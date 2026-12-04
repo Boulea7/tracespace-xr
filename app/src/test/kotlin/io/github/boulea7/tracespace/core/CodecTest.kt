@@ -65,6 +65,7 @@ class CodecTest {
             reduceTransparency = true,
             largeFont = true,
             hapticsEnabled = false,
+            onboardingSeen = true,
         )
         val restored = TraceCodec.settingsFromJson(TraceCodec.settingsToJson(original))
         assertEquals(AppLanguage.EN_US, restored.language)
@@ -74,6 +75,25 @@ class CodecTest {
         assertTrue(restored.largeFont)
         assertEquals(false, restored.hapticsEnabled)
         assertEquals(true, restored.soundEnabled) // 默认值
+        assertTrue(restored.onboardingSeen)
+    }
+
+    @Test
+    fun settingsFromLegacyJsonWithoutOnboardingSeenDefaultsToFalse() {
+        // 旧版 settings.json 没有 onboardingSeen 键：缺键回退 false，
+        // 升级后首启会展示一次三步引导（与 TraceSettings 默认一致）。
+        val legacy = JSONObject()
+            .put("schemaVersion", CalibrationConstants.SCHEMA_VERSION)
+            .put("language", AppLanguage.ZH_CN.wire)
+            .put("reticleEnabled", true)
+        val restored = TraceCodec.settingsFromJson(legacy)
+        assertFalse(restored.onboardingSeen)
+
+        // 显式 false 也必须保留（用户看过但…实际 seen 只置 true；仍锁定解码口径）。
+        val explicitFalse = JSONObject(
+            TraceCodec.settingsToJson(TraceSettings(onboardingSeen = false)).toString(),
+        )
+        assertFalse(TraceCodec.settingsFromJson(explicitFalse).onboardingSeen)
     }
 
     @Test

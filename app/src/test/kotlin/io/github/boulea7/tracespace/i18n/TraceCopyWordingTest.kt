@@ -45,4 +45,33 @@ class TraceCopyWordingTest {
         assertTrue(en.contains("Mark now"))
         assertTrue(en.contains("Space / Enter"))
     }
+
+    @Test
+    fun onboardingCopyMatchesFinalSection41AndHasNoPlaceholders() {
+        val zh = TraceI18n.ZH_CN
+        val en = TraceI18n.EN_US
+        assertEquals("三步，把线稿描到真实纸上", zh.onboardingTitle)
+        assertEquals("Trace your line art onto real paper in 3 steps", en.onboardingTitle)
+        assertEquals("开始选图", zh.onboardingPrimary)
+        assertEquals("Start picking", en.onboardingPrimary)
+        assertEquals("先看校准页", zh.onboardingSecondary)
+        assertEquals("View calibration sheet", en.onboardingSecondary)
+        assertEquals("重新查看使用引导", zh.onboardingReplay)
+        assertEquals("Replay the quick guide", en.onboardingReplay)
+        // 三步标题 / 正文关键口径（16 张、实际大小 100%、三个角、离线）。
+        assertTrue(zh.onboardingStep1Body.contains("16 张原创线稿"))
+        assertTrue(en.onboardingStep1Body.contains("16 built-in original line arts"))
+        assertTrue(zh.onboardingStep2Body.contains("实际大小 100%"))
+        assertTrue(en.onboardingStep2Body.contains("Actual size / 100%"))
+        assertTrue(zh.onboardingStep3Body.contains("左上、右上、左下"))
+        assertTrue(en.onboardingStep3Body.contains("top-left, top-right and bottom-left"))
+        assertTrue(zh.onboardingFooter.contains("设置 → 隐私政策"))
+        assertTrue(en.onboardingFooter.contains("Settings → Privacy policy"))
+        // 发行方信息未提供：页脚不得保留评审稿占位符，也不得引入网址 / 邮箱。
+        listOf(zh.onboardingFooter, en.onboardingFooter, zh.onboardingTitle, en.onboardingTitle)
+            .forEach { text ->
+                assertTrue("placeholder leaked: $text", !text.contains("{{"))
+                assertTrue("placeholder leaked: $text", !text.contains("}}"))
+            }
+    }
 }

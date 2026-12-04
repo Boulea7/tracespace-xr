@@ -301,6 +301,8 @@ data class TraceSettings(
     val soundEnabled: Boolean = true,
     /** 准星刻线辅助开关。 */
     val reticleEnabled: Boolean = true,
+    /** 首启三步引导是否已看过（首次启动 false → 显示 OnboardingGuide；设置页可重看置回 false）。 */
+    val onboardingSeen: Boolean = false,
 ) {
     /** 用默认调整构造一份 [Adjustments]（新标定完成时套用，SPEC §5.7）。 */
     fun defaultAdjustments(): Adjustments = Adjustments(

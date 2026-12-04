@@ -77,6 +77,7 @@ object TraceCodec {
         .put("hapticsEnabled", s.hapticsEnabled)
         .put("soundEnabled", s.soundEnabled)
         .put("reticleEnabled", s.reticleEnabled)
+        .put("onboardingSeen", s.onboardingSeen)
 
     fun settingsFromJson(o: JSONObject): TraceSettings = TraceSettings().normalized().copy(
         language = AppLanguage.fromWire(o.optString("language", AppLanguage.ZH_CN.wire)),
@@ -92,6 +93,8 @@ object TraceCodec {
         hapticsEnabled = o.optBoolean("hapticsEnabled", true),
         soundEnabled = o.optBoolean("soundEnabled", true),
         reticleEnabled = o.optBoolean("reticleEnabled", true),
+        // 旧档缺键默认 false：老用户升级后也会看到一次三步引导（可在设置重看）。
+        onboardingSeen = o.optBoolean("onboardingSeen", false),
     ).normalized()
 
     // ----------------------------------------------------------------- Library

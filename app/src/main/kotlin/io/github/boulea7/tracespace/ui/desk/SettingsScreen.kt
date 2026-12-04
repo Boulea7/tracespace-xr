@@ -182,6 +182,20 @@ fun SettingsScreen(
 
         // ---- 关于 ----
         SettingsCard(title = copy.sectionAbout, opaque = opaque) {
+            // 首启三步引导重看入口（onboarding 问题 1）：置 onboardingSeen=false
+            // 后 TraceDeskRoot 层的 OnboardingGate 立即显示遮罩，覆盖设置页；
+            // 引导卡主 / 次按钮再负责置回 seen 并导航。
+            TraceButton(
+                text = copy.onboardingReplay,
+                onClick = {
+                    feedback.select()
+                    controller.updateSettings { it.copy(onboardingSeen = false) }
+                },
+                tone = TraceTone.FROST,
+                leadingIcon = TraceIcons.FrameCorners,
+                contentDescription = copy.onboardingReplay,
+                modifier = Modifier.fillMaxWidth(),
+            )
             AboutRow(copy.aboutVersion, copy.versionName)
             TraceMeta(text = copy.aboutLicense, fontWeight = FontWeight.SemiBold, color = TraceTokens.TextPrimary)
             TraceMeta(text = copy.aboutLicenseBody)

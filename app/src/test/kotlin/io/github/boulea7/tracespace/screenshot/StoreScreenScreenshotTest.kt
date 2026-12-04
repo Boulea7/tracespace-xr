@@ -33,6 +33,7 @@ import io.github.boulea7.tracespace.ui.components.TraceMeta
 import io.github.boulea7.tracespace.ui.components.TraceSectionTitle
 import io.github.boulea7.tracespace.ui.console.ConsoleContent
 import io.github.boulea7.tracespace.ui.desk.TraceDeskContent
+import io.github.boulea7.tracespace.ui.onboarding.OnboardingGuideOverlay
 import io.github.boulea7.tracespace.ui.stage.StageCalibrationContent
 import io.github.boulea7.tracespace.ui.stage.StageRecalibrateButton
 import org.junit.Assert.assertTrue
@@ -156,6 +157,22 @@ class StoreScreenScreenshotTest {
     fun realStageRecalArmChinese() {
         captureStorePng("real-stage-recal-arm-zh.png") {
             StageRecalArmCaptureHost(TraceI18n.ZH_CN)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = StoreScreenFixtures.MAIN_QUALIFIERS, application = Application::class)
+    fun realOnboardingChinese() {
+        captureStorePng("real-onboarding-zh.png") {
+            OnboardingCaptureHost(TraceI18n.ZH_CN)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = StoreScreenFixtures.MAIN_QUALIFIERS, application = Application::class)
+    fun realOnboardingEnglish() {
+        captureStorePng("real-onboarding-en.png") {
+            OnboardingCaptureHost(TraceI18n.EN_US)
         }
     }
 
@@ -398,6 +415,32 @@ class StoreScreenScreenshotTest {
                 opaque = false,
                 onContinue = { },
                 onDismiss = { },
+            )
+        }
+    }
+
+    /**
+     * Host for the first-run three-step onboarding guide: renders the exact
+     * [OnboardingGuideOverlay] tree with the settled ZH/EN §4.1 copy and
+     * empty callbacks (the OnboardingGate persistence/navigation wiring is
+     * covered by compilation and the Codec/completeness gates). The overlay
+     * owns its GlassScrim; StoreBackdrop sits behind it so the PNG has an
+     * opaque warm base. cardMaxHeight is raised above the production 640 dp
+     * so the long step bodies + footer + both buttons are all captured
+     * without the card's internal scroll clipping (same framing convention
+     * as StageCaptureHost).
+     */
+    @Composable
+    private fun OnboardingCaptureHost(copy: TraceCopy) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            StoreBackdrop(modifier = Modifier.fillMaxSize())
+            OnboardingGuideOverlay(
+                copy = copy,
+                opaque = false,
+                onPrimary = { },
+                onSecondary = { },
+                onDismiss = { },
+                cardMaxHeight = 780.dp,
             )
         }
     }

@@ -54,6 +54,7 @@ import io.github.boulea7.tracespace.ui.components.TraceIconButton
 import io.github.boulea7.tracespace.ui.components.TraceTone
 import io.github.boulea7.tracespace.ui.components.TraceIcons
 import io.github.boulea7.tracespace.ui.art.BundledArt
+import io.github.boulea7.tracespace.ui.onboarding.OnboardingGate
 import io.github.boulea7.tracespace.ui.rememberTraceActions
 import io.github.boulea7.tracespace.ui.rememberTraceFeedback
 import kotlinx.coroutines.delay
@@ -78,12 +79,18 @@ fun TraceDeskRoot(controller: TraceSessionController) {
     val actions: TraceActions = rememberTraceActions(controller, feedback)
     val context = LocalContext.current
     val activity = LaunchActivity.from(context)
-    TraceDeskContent(
-        controller = controller,
-        feedback = feedback,
-        actions = actions,
-        activity = activity,
-    )
+    // 根 Box 承载 W1 内容树与首启引导门（overlay 是全屏兄弟节点，盖在
+    // 图库 / 校准页 / 设置任意路由之上；截图测试直接渲染 TraceDeskContent，
+    // 不经过本门，故既有库帧不受 onboardingSeen 默认值影响）。
+    Box(modifier = Modifier.fillMaxSize()) {
+        TraceDeskContent(
+            controller = controller,
+            feedback = feedback,
+            actions = actions,
+            activity = activity,
+        )
+        OnboardingGate(controller = controller, feedback = feedback)
+    }
 }
 
 /**

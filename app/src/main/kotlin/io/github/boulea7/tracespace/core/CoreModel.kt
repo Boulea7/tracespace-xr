@@ -31,6 +31,14 @@ enum class InkColor(val argb: Int, val wire: String, val displayNameZh: String, 
     JADE(0xFF1B6458.toInt(), "jade", "墨绿", "Jade"),
     PAPER_WHITE(0xFFF5F2E9.toInt(), "paper_white", "纸白", "Paper white");
 
+    /**
+     * 紧凑英文摘要名（Dock / HUD 单行调整摘要用）：墨黑在摘要里写作 "Ink"，
+     * 避免 "Line color Ink black" 的重复；色板 contentDescription 仍用
+     * [displayNameEn]（"Ink black"）保证颜色名完整。
+     */
+    val summaryNameEn: String
+        get() = if (this == INK_BLACK) "Ink" else displayNameEn
+
     companion object {
         fun fromWire(value: String?): InkColor =
             entries.firstOrNull { it.wire == value } ?: INK_BLACK

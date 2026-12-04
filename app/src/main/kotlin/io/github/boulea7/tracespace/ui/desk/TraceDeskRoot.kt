@@ -27,7 +27,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -51,6 +51,8 @@ import io.github.boulea7.tracespace.ui.components.TraceButton
 import io.github.boulea7.tracespace.ui.components.TraceConfirmOverlay
 import io.github.boulea7.tracespace.ui.components.TraceErrorBanner
 import io.github.boulea7.tracespace.ui.components.TraceIconButton
+import io.github.boulea7.tracespace.ui.components.TraceSegmentOption
+import io.github.boulea7.tracespace.ui.components.TraceSegmentedControl
 import io.github.boulea7.tracespace.ui.components.TraceTone
 import io.github.boulea7.tracespace.ui.components.TraceIcons
 import io.github.boulea7.tracespace.ui.art.BundledArt
@@ -340,7 +342,9 @@ private fun DeskTopBar(
         TraceButton(
             text = copy.languageButton,
             onClick = actions::toggleLanguage,
-            tone = TraceTone.FROST,
+            // glass P3-13：语言钮降权为白底次级钮，顶栏 Jade 实面只保留
+            // 品牌 / 主动作层级（调整窗与设置同为 SECONDARY 铬件）。
+            tone = TraceTone.SECONDARY,
             leadingIcon = TraceIcons.Globe,
             contentDescription = copy.switchLanguageDesc,
         )
@@ -360,58 +364,36 @@ private fun DeskTopBar(
     }
 }
 
-/** 三段 W1 内路由导航（单一导航权威；返回键走控制器路由栈）。 */
+/** 三段 W1 内路由导航（玻璃胶囊轨道 + 白色浮 thumb 分段；单一导航权威；返回键走控制器路由栈）。 */
 @Composable
 private fun DeskNavTabs(controller: TraceSessionController, feedback: TraceFeedback) {
     val copy = controller.copy
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(TraceTokens.GapMin),
-    ) {
-        NavTab(
-            label = copy.navLibrary,
-            selected = controller.route == DeskRoute.LIBRARY,
-            icon = PicoIcons.Filled.Grid,
-            modifier = Modifier.weight(1f),
-        ) {
-            feedback.select()
-            controller.openRoute(DeskRoute.LIBRARY)
-        }
-        NavTab(
-            label = copy.navCalibration,
-            selected = controller.route == DeskRoute.CALIBRATION,
-            icon = TraceIcons.FrameCorners,
-            modifier = Modifier.weight(1f),
-        ) {
-            feedback.select()
-            controller.openRoute(DeskRoute.CALIBRATION)
-        }
-        NavTab(
-            label = copy.navSettings,
-            selected = controller.route == DeskRoute.SETTINGS,
-            icon = PicoIcons.Filled.Gear,
-            modifier = Modifier.weight(1f),
-        ) {
-            feedback.select()
-            controller.openRoute(DeskRoute.SETTINGS)
-        }
+    // 显式 when 映射路由 → 段索引（DeskRoute 含 PRIVACY 下钻页，禁止用 ordinal）；
+    // 隐私政策是设置的下钻页，高亮「设置」段。
+    val selectedIndex = when (controller.route) {
+        DeskRoute.LIBRARY -> 0
+        DeskRoute.CALIBRATION -> 1
+        DeskRoute.SETTINGS -> 2
+        DeskRoute.PRIVACY -> 2
     }
-}
-
-@Composable
-private fun NavTab(
-    label: String,
-    selected: Boolean,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
-) {
-    TraceButton(
-        text = label,
-        onClick = onClick,
-        modifier = modifier.semantics { contentDescription = label },
-        tone = if (selected) TraceTone.PRIMARY else TraceTone.SECONDARY,
-        leadingIcon = icon,
+    TraceSegmentedControl(
+        options = listOf(
+            TraceSegmentOption(label = copy.navLibrary, icon = PicoIcons.Filled.Grid),
+            TraceSegmentOption(label = copy.navCalibration, icon = TraceIcons.FrameCorners),
+            TraceSegmentOption(label = copy.navSettings, icon = PicoIcons.Filled.Gear),
+        ),
+        selectedIndex = selectedIndex,
+        onSelect = { index ->
+            feedback.select()
+            val target = when (index) {
+                0 -> DeskRoute.LIBRARY
+                1 -> DeskRoute.CALIBRATION
+                else -> DeskRoute.SETTINGS
+            }
+            controller.openRoute(target)
+        },
+        modifier = Modifier.fillMaxWidth(),
+        semanticsRole = Role.Tab,
     )
 }
 

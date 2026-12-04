@@ -55,6 +55,8 @@ import io.github.boulea7.tracespace.ui.components.TraceEmptyState
 import io.github.boulea7.tracespace.ui.components.TraceGlassCard
 import io.github.boulea7.tracespace.ui.components.TraceIconButton
 import io.github.boulea7.tracespace.ui.components.TraceMeta
+import io.github.boulea7.tracespace.ui.components.TraceSegmentOption
+import io.github.boulea7.tracespace.ui.components.TraceSegmentedControl
 import io.github.boulea7.tracespace.ui.components.TraceTone
 import io.github.boulea7.tracespace.ui.components.TraceIcons
 import io.github.boulea7.tracespace.ui.rememberStageLaunchGate
@@ -141,21 +143,21 @@ fun LibraryScreen(
                 )
             }
 
-            // ---- 过滤分段（三个 60 dp 高按钮，间距 GapMin=16）----
-            Row(
+            // ---- 过滤玻璃胶囊分段（全部 / 内置线稿 / 我的导入；Role.RadioButton）----
+            TraceSegmentedControl(
+                options = listOf(
+                    TraceSegmentOption(copy.filterAll),
+                    TraceSegmentOption(copy.filterBundled),
+                    TraceSegmentOption(copy.filterMine),
+                ),
+                selectedIndex = filter,
+                onSelect = { index ->
+                    feedback.select()
+                    filter = index
+                },
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(TraceTokens.GapMin),
-            ) {
-                FilterChip(copy.filterAll, filter == LibraryFilter.ALL.key, Modifier.weight(1f)) {
-                    feedback.select(); filter = LibraryFilter.ALL.key
-                }
-                FilterChip(copy.filterBundled, filter == LibraryFilter.BUNDLED.key, Modifier.weight(1f)) {
-                    feedback.select(); filter = LibraryFilter.BUNDLED.key
-                }
-                FilterChip(copy.filterMine, filter == LibraryFilter.MINE.key, Modifier.weight(1f)) {
-                    feedback.select(); filter = LibraryFilter.MINE.key
-                }
-            }
+                semanticsRole = Role.RadioButton,
+            )
 
             if (controller.importBusy) {
                 Row(
@@ -251,16 +253,6 @@ private fun handlePickerResult(
 }
 
 @Composable
-private fun FilterChip(text: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    TraceButton(
-        text = text,
-        onClick = onClick,
-        modifier = modifier,
-        tone = if (selected) TraceTone.PRIMARY else TraceTone.SECONDARY,
-    )
-}
-
-@Composable
 private fun ReferenceCard(
     item: ReferenceItem,
     selected: Boolean,
@@ -334,7 +326,7 @@ private fun ReferenceCard(
             if (!item.isBundled) {
                 TraceIconButton(
                     icon = TraceIcons.Trash,
-                    contentDescription = copy.removeReferenceDesc,
+                    contentDescription = copy.removeReference,
                     onClick = onRemove,
                     tone = TraceTone.SECONDARY,
                     iconSize = 20,
@@ -483,4 +475,6 @@ private fun adjustmentSummary(
 }
 
 private fun inkName(ink: io.github.boulea7.tracespace.core.InkColor, language: io.github.boulea7.tracespace.core.AppLanguage): String =
-    if (language == io.github.boulea7.tracespace.core.AppLanguage.EN_US) ink.displayNameEn else ink.displayNameZh
+    // Dock 单行摘要用紧凑英文名（墨黑 → "Ink"，避免 "Line color Ink black"）；
+    // InkSwatchRow 色板仍用 displayNameEn 完整颜色名，不在此改动。
+    if (language == io.github.boulea7.tracespace.core.AppLanguage.EN_US) ink.summaryNameEn else ink.displayNameZh

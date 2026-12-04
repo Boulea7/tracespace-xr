@@ -111,7 +111,7 @@ bundled Canvas line arts with the ginkgo selected); action callbacks are empty
 lambdas or a real `TraceActions` with a null SpatialNavigator.
 
 ```sh
-# Render all eleven store frames straight into store/screens/real-*.png.
+# Render all fifteen store frames straight into store/screens/real-*.png.
 # The dependency set is already in the local Gradle cache (same baseline as the
 # sibling lamp-letters-xr / cloudbreath-xr / vibelab-starter apps); add
 # --offline as below once resolved, or drop it for the first resolution.
@@ -119,7 +119,7 @@ JAVA_HOME=$HOME/.local/share/mise/installs/java/temurin-21 \
 ANDROID_HOME=$HOME/Library/Android/sdk \
   ./gradlew --no-daemon :app:recordStoreScreens
 
-# The same eleven screenshot tests also run as part of the full gate:
+# The same fifteen screenshot tests also run as part of the full gate:
 JAVA_HOME=$HOME/.local/share/mise/installs/java/temurin-21 \
 ANDROID_HOME=$HOME/Library/Android/sdk \
   ./gradlew --offline assembleDebug testDebugUnitTest
@@ -142,9 +142,9 @@ versions are Roborazzi / roborazzi-compose `1.49.0`, Robolectric `4.18.1` and
 into the APK; Roborazzi 1.8x ships Kotlin 2.3 metadata that this repo's Kotlin
 2.1.20 compiler cannot read.
 
-The eleven committed frames (qualifier density xhdpi = 2.0, so dp sizes render at
+The fifteen committed frames (qualifier density xhdpi = 2.0, so dp sizes render at
 2x pixels; dimensions verified from IHDR and re-Read after the 2026-12-04
-Item 1–4 alignment round):
+Stage-HUD-parity / onboarding / calibration / single-ink-composite round):
 
 | File | Size (px) | Frame / state |
 | --- | --- | --- |
@@ -159,6 +159,10 @@ Item 1–4 alignment round):
 | `screens/real-console-locked-actions-zh.png` | 1240×1440 | Dedicated locked color/actions seam (`CONSOLE_LOCKED_ACTIONS_SCROLL_PX = 792`, derived by 1 px geometry from the clean ink seam plus the ~127 px locked-banner shift): the disabled five-color swatch row (vermilion selected) and the FlowRow with 隐藏参考图 / **解锁** (both stay enabled) / 重新标定 (disabled, muted) are all fully inside the PNG with complete rounded button bottoms at ≈ y1377 (matching the ink frame); the amber banner bottom lands at ≈ y36, fully above the y=48 top clip (no half-cut banner sliver). Used as `detail-7.jpg`'s right-hand second device frame |
 | `screens/real-permission-rationale-zh.png` | 2240×1640 | First-calibration in-app permission rationale overlay (`PermissionRationaleOverlay` over an opaque `StoreBackdrop`): title「为什么需要空间数据权限？」, the §4.2 finalized body (Spatial Data detects paper/wall planes and head pose; no camera frames are read; images stay on the headset), and 暂不 / 继续 actions |
 | `screens/real-permission-rationale-en.png` | 2240×1640 | Same overlay in EN_US: `Why Spatial Data permission?`, the finalized English privacy wording and `Not now` / `Continue` actions. The gate wiring (`StageLaunchGate` in `LibraryScreen` / `ConsoleWindow`, NEED_PERMISSION banner action → `LaunchActivity.openApplicationDetailsSettings()`) is covered by compilation and the copy-completeness gate; the two frames render the real overlay tree |
+| `screens/real-stage-recal-arm-zh.png` | 2240×1640 | The extracted internal `StageRecalibrateButton` in its 3-second armed state inside a 556 dp HUD-width glass card: DANGER soft-red tone with the refresh icon and the finalized armed label「再点一次确认清除当前标定」(the shared `rememberRecalibrateArm` handle drives the HUD button and keyboard R; the arm timer / propagation split is covered by compilation and the JVM gate) |
+| `screens/real-onboarding-zh.png` | 2240×1640 | First-run three-step guide (`OnboardingGuideOverlay`, §4.1 finalized ZH copy) over the StoreBackdrop with its own GlassScrim: hero title / offline subtitle, three Jade numbered step blocks (the render strips the duplicated ①/`1.` title prefix because the circle carries the number, same convention as the CalibrationScreen StepCards), the Ink3 two-line footer pointing to Settings → Privacy policy (no unresolved privacy/email placeholders), and 先看校准页 / 开始选图 actions. The `OnboardingGate` persistence (`settings.onboardingSeen`) and the Settings replay button are wired in production `TraceDeskRoot` / `SettingsScreen`; the screenshot host renders the overlay directly |
+| `screens/real-onboarding-en.png` | 2240×1640 | Same guide in EN_US: `Trace your line art onto real paper in 3 steps`, the three finalized English step bodies (16 built-in arts, Actual size / 100% sheet, three corners), `View calibration sheet` / `Start picking` and the offline footer |
+| `screens/real-calibration-screen-zh.png` | 2240×1640 | The W1 Calibration route (`CalibrationScreen`) in the real W1 glass window + padding: finalized intro, the Compose A4 preview whose Canvas now draws the TL/TR/BL Jade numbered badges 1/2/3 and the BR Muted check badge via native Canvas/Paint (same semantics as the 300 dpi PNG renderer), the three StepCards, the 100% print note and the full-width 分享校准页 PNG button. The share-failure banner path reuses `sheetRenderFailed` via `controller.reportSheetShareFailed()` |
 
 The vector line-art canvases use a frozen 500×500 viewport; `BundledArt` scales
 it with `scale(scale, scale, pivot = Offset.Zero)` so the viewport maps onto the
@@ -286,22 +290,30 @@ The project keeps **two distinct marks** and must not merge them:
 
 ## Before submission (device milestone)
 
-1. All eleven real Compose frames in `screens/real-*.png` are rendered by the
+1. All fifteen real Compose frames in `screens/real-*.png` are rendered by the
    JVM pipeline above and individually Read back for the visual gate (no
-   clipping, no half-cut labels/cards at folds, no CJK line starting with a
-   closing punctuation): library zh/en, calibration middle step zh/en
-   (`角点/Corner 2/3`), completed EN (`Corner 3/3` + amber done hint), console
-   adjusted / ink / locked (scroll 132 label seam) / locked-actions (scroll 792
-   palette + 解锁 row), and permission rationale zh/en. **Re-run
-   `:app:recordStoreScreens` after ANY UI, layout, token or TraceCopy string
-   change (including copy-only edits), then re-run `make_mr_composite.py` +
-   `make_detail_series.py` + the poster command and Read the regenerated JPGs** —
-   committed frames and JPGs must never lag the source. Still capture real
-   2560×1440 headset screenshots on PICO Space Pro after the TracePaperStage
-   tracking runtime lands for the frames the JVM cannot show: the live MR
-   tracing hook frame with the metric overlay, the calibration sheet share flow,
-   the onboarding / recal-arm frames (items 5/6/10), and the W1+W2 dual-window
-   Shared Space view with real passthrough.
+   clipping, no half-cut labels/cards at folds, no overlap, no CJK line starting
+   with a closing punctuation): library zh/en, calibration middle step zh/en
+   (`角点/Corner 2/3` with the shared `StageCornerGuide` in the HUD status row),
+   completed EN (`Corner 3/3` + quick-adjust ink/swatch and 60 dp hide/lock/
+   rotation row + amber done hint + full keyboard hint at the 720 dp test
+   frame cap), recal-arm ZH, onboarding zh/en, calibration-screen ZH (numbered
+   preview badges), console adjusted / ink / locked (scroll 132 label seam) /
+   locked-actions (scroll 792 palette + 解锁 row), and permission rationale
+   zh/en. **Re-run `:app:recordStoreScreens` after ANY UI, layout, token or
+   TraceCopy string change (including copy-only edits), then re-run
+   `make_mr_composite.py` + `make_detail_series.py` + the poster command and
+   Read the regenerated JPGs** — committed frames and JPGs must never lag the
+   source. The 2026-12-04 parity round also re-recorded the stage frames after
+   the Item 1 HUD work and regenerated `detail-1` / `detail-mr-tracing`
+   (single-InkBlack ginkgo veins) and `detail-4` (CornerGuide in the embedded
+   HUD). Still capture real 2560×1440 headset screenshots on PICO Space Pro after
+   the TracePaperStage tracking runtime lands for the frames the JVM cannot
+   show: the live MR tracing hook frame with the metric overlay and real
+   passthrough, the calibration sheet share flow on device, the armed recal
+   state in the live Stage, and the W1+W2 dual-window Shared Space view.
+   The JVM onboarding / recal-arm / calibration-screen frames already exist
+   as `screens/real-*.png` but are not yet slotted into `detail-1..7`.
 2. When real MR captures exist, add them as new `detail-*.jpg` slots (the list
    allows 1–7; replace the synthetic `detail-1` slot or swap the weakest frame)
    and update `../vibelab.yaml`; keep the synthetic composite's 示意 badge and
@@ -309,8 +321,11 @@ The project keeps **two distinct marks** and must not merge them:
 3. Re-run the Python pipelines after any brand change, then
    `$PY tools/make_icon.py --check` (must print `check: OK`, FAIL=0 WARN=0) and
    the tool tests `$PY -I -m unittest discover -s tools -p 'test_*.py'`
-   (81 tests as of the Item 2 round, including `test_store_seam.py`; Pillow
-   classes skip under a system interpreter without Pillow).
+   (83 tests as of the Stage-parity/onboarding/calibration/single-ink round,
+   including `test_store_seam.py` and `test_mr_composite_colors.py` which
+   asserts the ginkgo veins stay InkBlack with zero Jade-dominant sampled
+   pixels; under a system interpreter without Pillow the Pillow classes skip —
+   `python3 -I -m unittest discover -s tools` reports 83 ran / 29 skipped).
 4. Rebuild the APK (`./gradlew --offline :app:recordStoreScreens assembleRelease`
    also refreshes the frames and the unsigned release APK at
    `app/build/outputs/apk/release/app-release-unsigned.apk`) and run the official

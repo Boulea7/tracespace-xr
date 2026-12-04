@@ -14,8 +14,12 @@ device capture:
     ``store/source/PAPER_SOURCES.md``;
   * the ginkgo paths are a 1:1 port of the frozen 500x500 viewport paths in
     ``app/src/main/kotlin/io/github/boulea7/tracespace/ui/art/BundledLineArt.kt``
-    (``"leaf-ginkgo"``), stroked at ~62% opacity in ink #1F2A28 with Jade
-    #1B6458 veins;
+    (``"leaf-ginkgo"``), stroked as a **single InkBlack family** semi-transparent
+    line model: the fan outline / stem use ink ``#203632`` at ~63% alpha and
+    the ten radial veins use the same hue at ~47% alpha (``INK + (120,)``);
+    hierarchy comes only from alpha and the procedural paper texture, matching
+    the app's five-color whole-art ColorMatrix tint model (SPEC §5.5) — the
+    composite must not raise the real output expectation with Jade veins;
   * the three L marks (TL / TR / BL) and the open two-colour reticle mirror
     the in-app calibration language (``CornerGuide`` / ``StageReticle``);
   * a persistent bilingual badge reads「示意 · 合成演示，非真机截图 /
@@ -79,6 +83,16 @@ BOTTOM_CAPTION = "三点 L 角标定 · 线稿按真实尺寸对齐纸面"
 # Paper local canvas (portrait A4-ish ratio 0.8).
 PW, PH = 1200, 1500
 PAPER_PAD = 180  # transparent padding around the sheet for perspective warping
+
+# Ten radial vein endpoints in the frozen 500x500 ginkgo viewport
+# (Kotlin BundledLineArt.kt 'leaf-ginkgo' list of Offset endpoints from
+# (250, 322), stroke width 7). Shared with tools/test_mr_composite_colors.py
+# so the color test samples the real transformed vein tips.
+GINKGO_VEIN_ENDS = [
+    (120, 190), (150, 150), (190, 132), (225, 150),
+    (275, 150), (310, 132), (350, 150), (380, 190),
+    (105, 235), (395, 235),
+]
 
 
 # --------------------------------------------------------------------------- #
@@ -205,15 +219,21 @@ def draw_ginkgo_on_paper(layer: Image.Image) -> None:
     """Port of BundledLineArt.kt 'leaf-ginkgo' (viewport 500, STROKE=13).
 
     The motif is scaled to 900 px (S=1.8) and centred on the 1200x1500 sheet.
-    Main fan + stem use ink #1F2A28 at ~62% alpha; the ten radial veins use
-    Jade #1B6458 at ~60% alpha — the projected semi-transparent overlay look.
+    The whole leaf uses ONE InkBlack hue (``make_poster.INK`` #203632), matching
+    the app's monochrome ColorMatrix tint model: the main fan + stem are ink at
+    ~63% alpha (``INK + (160,)``) and the ten radial veins are the same ink at
+    ~47% alpha (``INK + (120,)``). Layer hierarchy comes only from stroke alpha
+    and the procedural paper grain — never from a second hue (the old Jade veins
+    made the marketing composite promise a two-color output the app does not
+    produce). Calibration L marks / reticle / badge keep their Jade semantic
+    color and are drawn separately by :func:`draw_calibration_marks`.
     """
     s = 1.8
     ox = (PW - 500 * s) / 2.0
     oy = 235.0
     pen = PaperPen(layer, s, ox, oy)
-    ink_overlay = INK + (160,)     # 160/255 ~= 63%
-    jade_overlay = ACCENT + (150,)  # ~59%
+    ink_overlay = INK + (160,)     # 160/255 ~= 63%：主轮廓 / 茎
+    vein_overlay = INK + (120,)    # 120/255 ~= 47%：同色叶脉，靠透明度分层
 
     # Fan outline (same four cubic segments + close as the Kotlin path).
     pen.cubic([
@@ -225,13 +245,8 @@ def draw_ginkgo_on_paper(layer: Image.Image) -> None:
     ], ink_overlay, 13, closed=True)
 
     # Ten radial veins (Kotlin list of Offset endpoints from (250,322), w=7).
-    vein_ends = [
-        (120, 190), (150, 150), (190, 132), (225, 150),
-        (275, 150), (310, 132), (350, 150), (380, 190),
-        (105, 235), (395, 235),
-    ]
-    for ex, ey in vein_ends:
-        pen.stroke([(250, 322), (ex, ey)], jade_overlay, 7)
+    for ex, ey in GINKGO_VEIN_ENDS:
+        pen.stroke([(250, 322), (ex, ey)], vein_overlay, 7)
 
     # Petiole / stem.
     pen.cubic([

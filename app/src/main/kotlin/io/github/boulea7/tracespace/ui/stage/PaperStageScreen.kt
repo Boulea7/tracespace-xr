@@ -44,6 +44,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -230,6 +231,11 @@ internal data class StageHudState(
  *
  * 签名 `(controller, onOpenConsole, onExit)` 保持不变以兼容
  * `StoreScreenScreenshotTest`；其余参数均有默认值。
+ *
+ * [cardMaxHeight] 默认取 [TraceTokens.StageHudMaxHeight]（生产 400 dp，超出
+ * 卡片纵向滚动）；JVM 商店帧为了在一张静态 PNG 内完整收录加长后的双语引导
+ * 与标定自检句，由 StageCaptureHost 传入更大的上限——树、文案与布局不变，
+ * 只是不触发滚动裁切（与 ConsoleContent.initialScrollPx 同为测试取景参数）。
  */
 @Composable
 internal fun StageCalibrationContent(
@@ -242,6 +248,7 @@ internal fun StageCalibrationContent(
     onRetake: () -> Unit = {},
     onRecalibrate: () -> Unit = {},
     onRetryTracking: () -> Unit = {},
+    cardMaxHeight: Dp = TraceTokens.StageHudMaxHeight,
 ) {
     val state by controller.state.collectAsState()
     val copy = controller.copy
@@ -306,7 +313,7 @@ internal fun StageCalibrationContent(
     Column(
         modifier = Modifier
             .width(TraceTokens.StageHudWidth)
-            .heightIn(max = TraceTokens.StageHudMaxHeight)
+            .heightIn(max = cardMaxHeight)
             .traceGlassSurface(
                 shape = RoundedCornerShape(TraceTokens.RadiusWindow),
                 fill = TraceTokens.GlassWindowStrong,
@@ -474,6 +481,18 @@ internal fun StageCalibrationContent(
                         tone = TraceTone.SECONDARY,
                         contentDescription = copy.stageExit,
                         modifier = Modifier.weight(1f).height(TraceTokens.ButtonMinHeight),
+                    )
+                }
+                // 标定完成精度自检句（onboarding §4.2/§4.3）：仅 CALIBRATED /
+                // RESTORED 显示；INVALID / NO_REFERENCE 不显示。CALIB_DONE 短句
+                // 仍保留给 live region 与 W2 状态卡，这里是完整的核对引导。
+                if (state.calibrationStatus == CalibrationStatus.CALIBRATED ||
+                    state.calibrationStatus == CalibrationStatus.RESTORED
+                ) {
+                    TraceMeta(
+                        text = copy.calibDoneHint,
+                        color = TraceTokens.WarnInk,
+                        fontWeight = FontWeight.Medium,
                     )
                 }
                 TraceMeta(text = copy.keyboardHint, color = TraceTokens.TextMuted)

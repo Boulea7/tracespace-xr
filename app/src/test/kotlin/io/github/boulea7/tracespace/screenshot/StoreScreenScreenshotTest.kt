@@ -258,6 +258,9 @@ class StoreScreenScreenshotTest {
                     controller = controller,
                     onOpenConsole = { },
                     onExit = { },
+                    // 商店静态帧完整收录加长后的双语副标题 / 取点 hint 与
+                    // 标定自检句；生产默认仍为 400 dp 滚动上限。
+                    cardMaxHeight = 560.dp,
                 )
             }
         }

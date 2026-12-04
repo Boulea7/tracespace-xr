@@ -40,11 +40,12 @@ object StoreScreenFixtures {
 
     /**
      * Three-point calibration flow at its MIDDLE step: calibration started
-     * (status CALIBRATING, first corner AIM_TL) then advanced to
+     * (status CALIBRATING, first corner AIM_TL = 角点 1/3) then advanced to
      * [CalibrationStep.AIM_TR] — aim at the paper's top-right corner
-     * (「请将准星对准纸面或墙面的右上角。」), corner progress 1/3 with the
-     * top-right guide dot active. Driven by the same intents the Stage
-     * runtime bridges from [io.github.boulea7.tracespace.core.CalibrationMachine].
+     * (「请将准星对准纸面或墙面的右上角。」), so the 1-based progress reads
+     * 角点 2/3 (AIM_TR = 第 2 点) with the top-right guide dot active.
+     * Driven by the same intents the Stage runtime bridges from
+     * [io.github.boulea7.tracespace.core.CalibrationMachine].
      *
      * The English variant renders the same AIM_TR frame in EN_US so the
      * three-button HUD row (Retake corners / Console / Exit stage) is covered
@@ -89,11 +90,11 @@ object StoreScreenFixtures {
      * run the locked-guarded reducer and clamp rules).
      *
      * The reference is the seeded ginkgo and the three-point flow has just
-     * started ([TraceIntent.CalibrationStarted], step AIM_TL / 角点 0/3), so
-     * the status card badge reads「三点标定中」instead of the first-run
-     *「待标定」state — the configured transforms are being adjusted against a
-     * reference whose calibration is in progress, matching the store narrative
-     * (pick → calibrate → adjust → trace).
+     * started ([TraceIntent.CalibrationStarted], step AIM_TL / 1-based
+     * 角点 1/3), so the status card badge reads「三点标定中」instead of the
+     * first-run「待标定」state — the configured transforms are being adjusted
+     * against a reference whose calibration is in progress, matching the
+     * store narrative (pick → calibrate → adjust → trace).
      */
     fun consoleAdjustedController(): TraceSessionController {
         val controller = TraceSessionController()

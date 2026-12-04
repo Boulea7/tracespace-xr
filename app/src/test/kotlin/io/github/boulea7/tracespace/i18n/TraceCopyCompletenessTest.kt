@@ -75,4 +75,16 @@ class TraceCopyCompletenessTest {
         assertEquals("简体中文", TraceI18n.ZH_CN.languageZh)
         assertEquals("English", TraceI18n.EN_US.languageEn)
     }
+
+    @Test
+    fun cornerProgressUsesOneBasedCurrentCornerNumber() {
+        // 入参为 1 基当前角号（core.cornerProgressNumber 的输出口径）：
+        // 首点必须是「角点 1/3」而不是旧的「角点 0/3」。
+        assertEquals("角点 1/3", TraceI18n.ZH_CN.cornerProgress(1))
+        assertEquals("角点 2/3", TraceI18n.ZH_CN.cornerProgress(2))
+        assertEquals("角点 3/3", TraceI18n.ZH_CN.cornerProgress(3))
+        assertEquals("Corner 1/3", TraceI18n.EN_US.cornerProgress(1))
+        assertEquals("Corner 2/3", TraceI18n.EN_US.cornerProgress(2))
+        assertEquals("Corner 3/3", TraceI18n.EN_US.cornerProgress(3))
+    }
 }

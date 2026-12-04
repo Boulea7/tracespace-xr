@@ -88,6 +88,24 @@ enum class CalibrationStep(val cornerIndex: Int, val guideKey: String) {
 }
 
 /**
+ * 角点进度文案使用的 **1 基当前角号**（onboarding §4.2 / cornerProgress 口径）：
+ * 标定进行中返回当前步骤的 1 基角号 —— [CalibrationStep.AIM_TL] → 1、
+ * [CalibrationStep.AIM_TR] → 2、[CalibrationStep.AIM_BL] → 3，与引导句点名的
+ * 角位（左上 / 右上 / 左下）一一对应；[CalibrationStatus.CALIBRATED] /
+ * [CalibrationStatus.RESTORED] 表示三点已完成，返回 3。
+ *
+ * 注意 [CalibrationStep.cornerIndex] 仍是 0 基（AIM_TL=0 / AIM_TR=1 /
+ * AIM_BL=2），用于 [io.github.boulea7.tracespace.ui.console.CornerGuide] 的
+ * 已完成 / 当前点语义与「重新取点」按钮显隐（`cornerIndex > 0`）；那些调用点
+ * 不要改用本函数。只有「角点 n/3」这类面向用户的进度计数走本函数。
+ */
+fun cornerProgressNumber(status: CalibrationStatus, step: CalibrationStep): Int =
+    when (status) {
+        CalibrationStatus.CALIBRATED, CalibrationStatus.RESTORED -> 3
+        else -> step.cornerIndex + 1
+    }
+
+/**
  * 标定拒绝 / 失效原因码。每个码对应 `TraceCopy` 中的一条完整中英句
  * （UI 层键表在 i18n 步骤补齐；核心只持有稳定键，不持有文案）。
  */

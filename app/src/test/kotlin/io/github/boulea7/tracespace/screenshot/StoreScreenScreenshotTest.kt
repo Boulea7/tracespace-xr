@@ -44,7 +44,8 @@ import java.io.FileInputStream
  *   real-library-en.png          same W1 window in English locale
  *   real-calibration-step-zh.png TracePaperStage HUD card at the middle step of
  *                                the three-point flow (AIM_TR / top-right,
- *                                角点 1/3, CALIBRATING) with the countdown /
+ *                                角点 2/3 in the 1-based corner count,
+ *                                CALIBRATING) with the countdown /
  *                                mark-now / retake actions and the bilingual
  *                                mark hint. The 3D reticle and paper entities
  *                                live in StageScene (Spatial host, not rendered

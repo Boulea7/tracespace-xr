@@ -46,6 +46,7 @@ import io.github.boulea7.tracespace.core.AdjustmentsRules
 import io.github.boulea7.tracespace.core.CalibrationConstants
 import io.github.boulea7.tracespace.core.CalibrationStatus
 import io.github.boulea7.tracespace.core.TraceStatusKey
+import io.github.boulea7.tracespace.core.cornerProgressNumber
 import io.github.boulea7.tracespace.state.StageError
 import io.github.boulea7.tracespace.state.TraceSessionController
 import io.github.boulea7.tracespace.tokens.TraceTokens
@@ -152,10 +153,6 @@ internal fun ConsoleContent(
     }
 
     val cornerIndex = when (state.calibrationStatus) {
-        CalibrationStatus.CALIBRATED, CalibrationStatus.RESTORED -> 3
-        else -> state.calibrationStep.cornerIndex
-    }
-    val cornerDone = when (state.calibrationStatus) {
         CalibrationStatus.CALIBRATED, CalibrationStatus.RESTORED -> 3
         else -> state.calibrationStep.cornerIndex
     }
@@ -274,7 +271,13 @@ internal fun ConsoleContent(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         TraceBadge(text = statusLabel, tone = statusTone)
-                        TraceMeta(text = copy.cornerProgress(cornerDone))
+                        // 「角点 n/3」用 1 基当前角号；CornerGuide 仍用上面的
+                        // 0 基 cornerIndex（index<corner 已完成 / index==corner 当前）。
+                        TraceMeta(
+                            text = copy.cornerProgress(
+                                cornerProgressNumber(state.calibrationStatus, state.calibrationStep),
+                            ),
+                        )
                     }
                     TraceMeta(
                         text = statusCardMessage,

@@ -217,8 +217,15 @@ class TraceCopy internal constructor(
         }
     }
 
+    /**
+     * 三点角点进度文案。入参 [done] 是 **1 基当前角号**：首点（左上 AIM_TL）
+     * 传 1，第二点（右上 AIM_TR）传 2，第三点（左下 AIM_BL）与标定完成传 3。
+     * 调用方应传 [io.github.boulea7.tracespace.core.cornerProgressNumber] 的结果，
+     * 不要直接传 0 基的 `CalibrationStep.cornerIndex`（否则首点会显示「角点 0/3」，
+     * 与引导句点名的角位错位）。
+     */
     fun cornerProgress(done: Int): String = if (language == AppLanguage.EN_US) {
-        "Corners $done/3"
+        "Corner $done/3"
     } else {
         "角点 $done/3"
     }

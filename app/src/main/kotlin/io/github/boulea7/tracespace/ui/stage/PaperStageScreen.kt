@@ -51,6 +51,7 @@ import com.pico.spatial.ui.platform.containers.LocalSpatialNavigator
 import io.github.boulea7.tracespace.core.AdjustmentLimits
 import io.github.boulea7.tracespace.core.CalibrationStatus
 import io.github.boulea7.tracespace.core.TraceIntent
+import io.github.boulea7.tracespace.core.cornerProgressNumber
 import io.github.boulea7.tracespace.spatial.stage.StageScene
 import io.github.boulea7.tracespace.spatial.stage.StageSceneArt
 import io.github.boulea7.tracespace.spatial.stage.StageTrackingPhase
@@ -339,7 +340,11 @@ internal fun StageCalibrationContent(
         ) {
             TraceBadge(text = statusLabel, tone = statusTone)
             TraceMeta(
-                text = copy.cornerProgress(cornerIndex),
+                // 进度计数走 1 基角号（首点「角点 1/3」）；上面的 0 基
+                // cornerIndex 仍只用于「重新取点」按钮显隐等 CornerGuide 语义。
+                text = copy.cornerProgress(
+                    cornerProgressNumber(state.calibrationStatus, state.calibrationStep),
+                ),
                 color = TraceTokens.TextMuted,
                 textAlign = TextAlign.End,
                 modifier = Modifier.weight(1f),

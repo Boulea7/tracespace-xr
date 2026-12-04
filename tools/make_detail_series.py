@@ -22,7 +22,7 @@ in the left column and a shadowed white-glass device frame that
 controls). Every output is an exact 2560x1440 JPEG <= 5 MiB.
 
 Run with the Pillow venv:
-    /Users/ln/Developer/Personal/vibelab-starter/.venv/bin/python \\
+    ~/Developer/Personal/vibelab-starter/.venv/bin/python \\
         tools/make_detail_series.py
 """
 

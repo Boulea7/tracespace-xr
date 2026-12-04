@@ -26,7 +26,7 @@ CC0-1.0 或宽松许可（MIT / ISC / Apache-2.0）。**不包含**任何对标�
 设置中「取点音效」关闭后，上述资产与系统音效均不播放；「取点触觉」关闭后
 不调用控制器触觉。
 
-> 素材库 `/Users/ln/Developer/Personal/pico-asset-library` 的 CC0 提示音
+> 素材库 `~/Developer/Personal/pico-asset-library` 的 CC0 提示音
 > （Kenney Interface Sounds，CC0；OpenGameArt `gentle-notification/bell-ding-*.wav`，
 > CC0，作者 pwl）已核验可用于本项目，但当前版本采用代码合成短音以保证时长与
 > 反馈语义精确匹配；若后续替换为库内音频，将在本表逐文件登记来源 URL 与许可。
@@ -46,7 +46,7 @@ CC0-1.0 或宽松许可（MIT / ISC / Apache-2.0）。**不包含**任何对标�
   玻璃圆角描图纸 + Jade `#1B6458` 圆内三角几何（线稿 / 投影目标）+ 三个
   Jade 三点标定圆点（白色清除环），无文字、无 emoji、无第三方素材，项目
   原创并以 Apache-2.0 发布；可用
-  `/Users/ln/Developer/Personal/vibelab-starter/.venv/bin/python -I tools/draw_icon_source.py`
+  `~/Developer/Personal/vibelab-starter/.venv/bin/python -I tools/draw_icon_source.py`
   重新生成（仅需 Pillow）。`tools/make_icon.py --check` 结果 `check: OK`、
   FAIL=0 WARN=0，标记最小边距 15.1% PASS，R1001 内切圆 alpha=255 红线通过。
 - 备选品牌母题 `store/source/tracespace-ginkgo-1024.png`（宣纸暖白
@@ -83,7 +83,7 @@ CC0-1.0 或宽松许可（MIT / ISC / Apache-2.0）。**不包含**任何对标�
 
 `app/src/main/kotlin/io/github/boulea7/tracespace/tokens/TraceTokens.kt`
 落地自项目自有 White Liquid Glass v1 设计系统
-（`/Users/ln/Developer/Personal/pico-design-lab/glass/v1/compose/GlassTokens.kt`
+（`~/Developer/Personal/pico-design-lab/glass/v1/compose/GlassTokens.kt`
 与 `tokens.css`，同一作者），并按 `docs/SPEC.md` §4 冻结的 TraceSpace 色板
 （宣纸暖白 `#F7F4EC`、墨色 `#203632`、墨绿 Jade `#1B6458`、雾绿玻璃
 `#CCDFEAE5`，五色线稿 `#1F2A28 / #1F3A8A / #B3342A / #1B6458 / #F5F2E9`）

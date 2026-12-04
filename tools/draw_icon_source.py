@@ -15,7 +15,7 @@ Artwork concept (original, project-owned, Apache-2.0):
 The drawing is supersampled 4x for smooth curves and downscaled with LANCZOS.
 Only Pillow is required (the VibeLab starter venv ships Pillow 13):
 
-    /Users/ln/Developer/Personal/vibelab-starter/.venv/bin/python -I \\
+    ~/Developer/Personal/vibelab-starter/.venv/bin/python -I \\
         tools/draw_icon_source.py
 """
 
@@ -214,7 +214,7 @@ def main(argv: list[str] | None = None) -> int:
             "  python3 -m venv /tmp/tracespace-xr-venv && "
             "/tmp/tracespace-xr-venv/bin/pip install pillow\n"
             "or use the VibeLab starter venv: "
-            "/Users/ln/Developer/Personal/vibelab-starter/.venv/bin/python",
+            f"{Path.home() / 'Developer/Personal/vibelab-starter/.venv/bin/python'}",
             file=sys.stderr,
         )
         return 2

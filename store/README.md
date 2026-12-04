@@ -53,7 +53,7 @@ as `[layer_2, layer_1, layer_0]`.
   Regenerate with:
 
   ```sh
-  PY=/Users/ln/Developer/Personal/vibelab-starter/.venv/bin/python  # Pillow 13
+  PY=~/Developer/Personal/vibelab-starter/.venv/bin/python  # Pillow 13
   $PY tools/draw_icon_source.py
   ```
 
@@ -70,7 +70,7 @@ as `[layer_2, layer_1, layer_0]`.
 ```sh
 # Pillow is required; the sibling vibelab-starter venv already has it, or create
 # a venv:  python3 -m venv .venv && .venv/bin/pip install pillow
-PY=/Users/ln/Developer/Personal/vibelab-starter/.venv/bin/python
+PY=~/Developer/Personal/vibelab-starter/.venv/bin/python
 
 $PY tools/draw_icon_source.py   # optional: redraw source/icon-source-1024.png
 $PY tools/make_icon.py --accent '#1B6458'
@@ -166,7 +166,7 @@ the glass frame (the whole UI stays visible; a warm glass backing fills the
 margins). The exact wide-poster regeneration used for this review round:
 
 ```sh
-PY=/Users/ln/Developer/Personal/vibelab-starter/.venv/bin/python  # Pillow 13
+PY=~/Developer/Personal/vibelab-starter/.venv/bin/python  # Pillow 13
 $PY tools/make_poster.py \
   --screenshot store/screens/real-library-zh.png \
   --title "临摹台" --title-en "TraceSpace" \
@@ -195,7 +195,7 @@ The upload set listed in `../vibelab.yaml` is produced by two scripts in this
 order (both need the Pillow venv):
 
 ```sh
-PY=/Users/ln/Developer/Personal/vibelab-starter/.venv/bin/python
+PY=~/Developer/Personal/vibelab-starter/.venv/bin/python
 
 # 1) MR hook illustration -> store/detail-mr-tracing.jpg AND store/detail-1.jpg
 #    (procedural paper + ported ginkgo paths + L marks + reticle + 示意 badge).

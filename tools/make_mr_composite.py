@@ -25,7 +25,7 @@ The real headset MR hook frame (metric overlay, dual-window Shared Space) is
 added later from the TracePaperStage runtime per ``store/README.md``.
 
 Requirements: Pillow (the sibling vibelab-starter venv has Pillow 13):
-    /Users/ln/Developer/Personal/vibelab-starter/.venv/bin/python \\
+    ~/Developer/Personal/vibelab-starter/.venv/bin/python \\
         tools/make_mr_composite.py
 """
 

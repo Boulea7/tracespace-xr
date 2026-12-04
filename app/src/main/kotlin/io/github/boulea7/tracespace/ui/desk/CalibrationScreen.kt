@@ -23,6 +23,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -134,8 +135,12 @@ fun CalibrationScreen(
             onClick = {
                 feedback.commit()
                 controller.renderCalibrationSheet { success ->
-                    if (success) {
-                        shareCalibrationSheet(context, copy.sheetShareChooserTitle)
+                    // 渲染成功后再拉起分享；分享本身失败（文件缺失 / chooser
+                    // 启动异常，onboarding #16）也要显示失败横幅，不再静默。
+                    if (success &&
+                        !shareCalibrationSheet(context, copy.sheetShareChooserTitle)
+                    ) {
+                        controller.reportSheetShareFailed()
                     }
                 }
             },
@@ -244,13 +249,67 @@ private fun CalibrationSheetPreview(modifier: Modifier = Modifier) {
         drawLine(jade, Offset(boxLeft, boxBottom), Offset(boxLeft, boxBottom - arm), strokeWidth = 5f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
         drawLine(jade, Offset(boxRight, boxBottom), Offset(boxRight - arm, boxBottom), strokeWidth = 5f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
         drawLine(jade, Offset(boxRight, boxBottom), Offset(boxRight, boxBottom - arm), strokeWidth = 5f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+
+        // 序号标注与 A4 打印 PNG 同一语义（onboarding 问题 4）：TL/TR/BL
+        // 画按 boxSize*0.05 缩放的 Jade 圆 + 白色 1/2/3，BR 画 Muted 灰圆
+        // + 白 ✓（右下仅核对）。用 nativeCanvas + android.graphics.Paint
+        // 与打印渲染器同一套绘制指令，保证应用内预览与打印稿语义一致。
+        val nativeCanvas = drawContext.canvas.nativeCanvas
+        val badgeRadius = boxSize * 0.05f
+        val badgeInset = arm * 0.62f
+        val badgeFill = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            style = android.graphics.Paint.Style.FILL
+            color = android.graphics.Color.rgb(0x1B, 0x64, 0x58)
+        }
+        val badgeMuted = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            style = android.graphics.Paint.Style.FILL
+            color = android.graphics.Color.rgb(0x5C, 0x6B, 0x66)
+        }
+        val badgeRing = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            style = android.graphics.Paint.Style.STROKE
+            color = android.graphics.Color.WHITE
+            strokeWidth = badgeRadius * 0.14f
+        }
+        val numberPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.WHITE
+            textSize = badgeRadius * 1.25f
+            isFakeBoldText = true
+            textAlign = android.graphics.Paint.Align.CENTER
+        }
+        val checkPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.WHITE
+            textSize = badgeRadius * 1.1f
+            isFakeBoldText = true
+            textAlign = android.graphics.Paint.Align.CENTER
+        }
+        fun drawCornerBadge(
+            cx: Float,
+            cy: Float,
+            fill: android.graphics.Paint,
+            label: String,
+            labelPaint: android.graphics.Paint,
+            radius: Float,
+        ) {
+            nativeCanvas.drawCircle(cx, cy, radius, fill)
+            nativeCanvas.drawCircle(cx, cy, radius, badgeRing)
+            nativeCanvas.drawText(label, cx, cy + labelPaint.textSize * 0.35f, labelPaint)
+        }
+        drawCornerBadge(boxLeft + badgeInset, boxTop + badgeInset, badgeFill, "1", numberPaint, badgeRadius)
+        drawCornerBadge(boxRight - badgeInset, boxTop + badgeInset, badgeFill, "2", numberPaint, badgeRadius)
+        drawCornerBadge(boxLeft + badgeInset, boxBottom - badgeInset, badgeFill, "3", numberPaint, badgeRadius)
+        drawCornerBadge(boxRight - badgeInset, boxBottom - badgeInset, badgeMuted, "✓", checkPaint, badgeRadius * 0.87f)
     }
 }
 
-private fun shareCalibrationSheet(context: android.content.Context, chooserTitle: String) {
+/**
+ * 拉起校准页 PNG 的系统分享 chooser。
+ * @return true 表示文件存在且 `startActivity` 未抛异常；false 表示文件缺失
+ *   或分享通道失败（调用方据此显示 [TraceErrorBanner]，不再静默吞掉）。
+ */
+private fun shareCalibrationSheet(context: android.content.Context, chooserTitle: String): Boolean {
     val file = File(context.filesDir, "tracespace/cache/calibration/sheet.png")
-    if (!file.exists()) return
-    runCatching {
+    if (!file.exists()) return false
+    return runCatching {
         val uri = FileProvider.getUriForFile(
             context,
             TraceAppContainer.FILE_PROVIDER_AUTHORITY,
@@ -265,5 +324,5 @@ private fun shareCalibrationSheet(context: android.content.Context, chooserTitle
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         context.startActivity(chooser)
-    }
+    }.isSuccess
 }

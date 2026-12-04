@@ -32,6 +32,7 @@ import io.github.boulea7.tracespace.ui.TraceFeedback
 import io.github.boulea7.tracespace.ui.components.TraceMeta
 import io.github.boulea7.tracespace.ui.components.TraceSectionTitle
 import io.github.boulea7.tracespace.ui.console.ConsoleContent
+import io.github.boulea7.tracespace.ui.desk.CalibrationScreen
 import io.github.boulea7.tracespace.ui.desk.TraceDeskContent
 import io.github.boulea7.tracespace.ui.onboarding.OnboardingGuideOverlay
 import io.github.boulea7.tracespace.ui.stage.StageCalibrationContent
@@ -173,6 +174,15 @@ class StoreScreenScreenshotTest {
     fun realOnboardingEnglish() {
         captureStorePng("real-onboarding-en.png") {
             OnboardingCaptureHost(TraceI18n.EN_US)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = StoreScreenFixtures.MAIN_QUALIFIERS, application = Application::class)
+    fun realCalibrationScreenChinese() {
+        val controller = TraceSessionController()
+        captureStorePng("real-calibration-screen-zh.png") {
+            CalibrationScreenCaptureHost(controller)
         }
     }
 
@@ -442,6 +452,37 @@ class StoreScreenScreenshotTest {
                 onDismiss = { },
                 cardMaxHeight = 780.dp,
             )
+        }
+    }
+
+    /**
+     * Host for the W1 Calibration route screen: renders the real
+     * [CalibrationScreen] (including the Compose sheet preview with the new
+     * TL/TR/BL number badges and BR check badge drawn via native Canvas/Paint)
+     * inside the same W1 glass window + WindowPadding as TraceDeskContent.
+     * The null-platform TraceFeedback double is safe because the frame only
+     * composes (the share click path needs a real Context and is covered by
+     * compilation / the controller banner wiring).
+     */
+    @Composable
+    private fun CalibrationScreenCaptureHost(controller: TraceSessionController) {
+        val feedback = remember(controller) {
+            TraceFeedback(haptic = null, cue = null) { controller.value.settings }
+        }
+        Box(modifier = Modifier.fillMaxSize()) {
+            StoreBackdrop(modifier = Modifier.fillMaxSize())
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .traceGlassSurface(
+                        shape = RoundedCornerShape(TraceTokens.RadiusWindow),
+                        fill = TraceTokens.GlassWindow,
+                        opaque = false,
+                    )
+                    .padding(TraceTokens.WindowPadding),
+            ) {
+                CalibrationScreen(controller = controller, feedback = feedback)
+            }
         }
     }
 

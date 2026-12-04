@@ -412,6 +412,16 @@ class TraceSessionController {
         sheetFailed = false
     }
 
+    /**
+     * 校准页 PNG 已渲染成功，但分享 / 打开系统 chooser 失败（文件缺失或
+     * startActivity 抛异常，onboarding #16 的静默失败路径）：复用
+     * [sheetFailed] → CalibrationScreen 的 TraceErrorBanner
+     * （copy.sheetRenderFailed）给出可见反馈。
+     */
+    fun reportSheetShareFailed() {
+        sheetFailed = true
+    }
+
     companion object {
         /** 进程级共享：W1 / W2 / Activity 回调共用同一实例。 */
         val shared: TraceSessionController = TraceSessionController()

@@ -114,6 +114,26 @@ object CalibrationSheetRenderer {
                 color = Jade; strokeWidth = spec.lStroke; style = Paint.Style.STROKE
                 strokeCap = Paint.Cap.ROUND
             }
+            // 标定三角序号徽标（TL/TR/BL：Jade 圆 + 白边 + 白色 1/2/3；
+            // BR：Muted 灰圆 + 白 ✓ +「核对」小字，明确右下仅核对）。
+            val badgeJadePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Jade; style = Paint.Style.FILL
+            }
+            val badgeMutedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Muted; style = Paint.Style.FILL
+            }
+            val badgeRingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE; style = Paint.Style.STROKE; strokeWidth = 6f
+            }
+            val badgeNumberPaint = textPaint(56f, Color.WHITE, bold = true).apply {
+                textAlign = Paint.Align.CENTER
+            }
+            val badgeCheckPaint = textPaint(44f, Color.WHITE, bold = true).apply {
+                textAlign = Paint.Align.CENTER
+            }
+            val checkLabelPaint = textPaint(36f, Muted, bold = false).apply {
+                textAlign = Paint.Align.CENTER
+            }
 
             // ---- 标题区（双语）----
             drawCentered(canvas, "${zh.brand} · ${zh.wordmark}", CalibrationSheetSpec.TITLE_TOP_PX.toFloat(), titlePaint)
@@ -159,6 +179,36 @@ object CalibrationSheetRenderer {
             canvas.drawLine(right, bottom, right - arm, bottom, lPaint)
             canvas.drawLine(right, bottom, right, bottom - arm, lPaint)
 
+            // ---- 标定三角序号（onboarding 问题 4：明确取 TL/TR/BL 三个角，
+            //      BR 仅核对）。圆心由方框 left/top/right/bottom 与 L 臂长
+            //      派生，落在 L 形内角一侧、不压住 L 描边。----
+            val badgeOffset = arm * 0.62f
+            val badgeRadius = 46f
+            val tlCx = left + badgeOffset
+            val tlCy = top + badgeOffset
+            val trCx = right - badgeOffset
+            val trCy = top + badgeOffset
+            val blCx = left + badgeOffset
+            val blCy = bottom - badgeOffset
+            val brCx = right - badgeOffset
+            val brCy = bottom - badgeOffset
+            listOf(
+                Triple(tlCx, tlCy, "1"),
+                Triple(trCx, trCy, "2"),
+                Triple(blCx, blCy, "3"),
+            ).forEach { (cx, cy, number) ->
+                canvas.drawCircle(cx, cy, badgeRadius, badgeJadePaint)
+                canvas.drawCircle(cx, cy, badgeRadius, badgeRingPaint)
+                // 56 px Bold 数字按基线视觉居中（baseline ≈ center + size*0.35）。
+                canvas.drawText(number, cx, cy + 19f, badgeNumberPaint)
+            }
+            // BR 核对徽标：小灰圆 + 白 ✓，下方 36 px 灰色「核对」。
+            val checkRadius = 40f
+            canvas.drawCircle(brCx, brCy, checkRadius, badgeMutedPaint)
+            canvas.drawCircle(brCx, brCy, checkRadius, badgeRingPaint)
+            canvas.drawText("✓", brCx, brCy + 15f, badgeCheckPaint)
+            canvas.drawText("核对", brCx, brCy + checkRadius + 40f, checkLabelPaint)
+
             // ---- 顶部 0–100 mm 刻度 ----
             val rulerY = top - CalibrationSheetSpec.RULER_GAP_PX
             val tickPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -189,11 +239,14 @@ object CalibrationSheetRenderer {
             for ((title, body) in lines) {
                 canvas.drawText(title, CalibrationSheetSpec.MARGIN_X_PX.toFloat(), y, bodyPaint)
                 y += 58f
-                wrapText(canvas, body, CalibrationSheetSpec.PAGE_WIDTH_PX - 2 * CalibrationSheetSpec.MARGIN_X_PX, smallPaint)
-                    .forEach { line ->
-                        canvas.drawText(line, CalibrationSheetSpec.MARGIN_X_PX.toFloat(), y, smallPaint)
-                        y += 48f
-                    }
+                CalibrationTextWrap.wrap(
+                    text = body,
+                    maxWidthPx = CalibrationSheetSpec.PAGE_WIDTH_PX - 2 * CalibrationSheetSpec.MARGIN_X_PX,
+                    measure = { line -> smallPaint.measureText(line) },
+                ).forEach { line ->
+                    canvas.drawText(line, CalibrationSheetSpec.MARGIN_X_PX.toFloat(), y, smallPaint)
+                    y += 48f
+                }
                 y += 26f
             }
 
@@ -220,22 +273,5 @@ object CalibrationSheetRenderer {
     private fun drawCentered(canvas: Canvas, text: String, y: Float, paint: Paint) {
         val width = paint.measureText(text)
         canvas.drawText(text, (CalibrationSheetSpec.PAGE_WIDTH_PX - width) / 2f, y, paint)
-    }
-
-    /** 按像素宽度简单换行（中英文混排按字符累计）。 */
-    private fun wrapText(canvas: Canvas, text: String, maxWidthPx: Int, paint: Paint): List<String> {
-        val lines = mutableListOf<String>()
-        val current = StringBuilder()
-        for (ch in text) {
-            current.append(ch)
-            if (paint.measureText(current.toString()) > maxWidthPx && current.length > 1) {
-                current.deleteCharAt(current.length - 1)
-                lines.add(current.toString())
-                current.clear()
-                current.append(ch)
-            }
-        }
-        if (current.isNotEmpty()) lines.add(current.toString())
-        return lines
     }
 }
